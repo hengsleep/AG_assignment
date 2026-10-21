@@ -1,4 +1,4 @@
-"""T1 - RGB perception: find coloured cubes in an RGB image.
+"""T1.2 - RGB perception: find coloured cubes in an RGB image.
 
 Use only NumPy and SciPy to implement the solution, without relying on the depth image. Use the
 material colour palette from pickplace.config.COLORS as a reference, accounting for differences
