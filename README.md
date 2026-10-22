@@ -33,6 +33,13 @@ git clone https://github.tik.uni-stuttgart.de/ac137293/agentic-robotics
   git push -u origin main                         # Push the original exercise's repository history to your private repository
   ```
 
+* If you have already forked the repository, run the following command from your local repository's
+  root directory:
+
+  ``` bash
+  git remote set-url upstream https://github.tik.uni-stuttgart.de/ac137293/agentic-robotics.git
+  ```
+
 > [!NOTE]
 > Please append `group-xx` to your private repository's name.
 
