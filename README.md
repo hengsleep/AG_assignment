@@ -128,7 +128,7 @@ your private repository with the upstream repository.
 
 ## 8. Submission
 
-* All required exercise tasks are completed.
+* All required exercise tasks are completed and present in the `main` branch.
 * Your latest changes have been pushed to your private repository in GitHub within the
 submission deadline.
 * Your repository is accessible to the instructor.
