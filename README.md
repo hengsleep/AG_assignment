@@ -1,65 +1,108 @@
 # Agentic Robotics Exercise Repository – Getting Started
 
-1. Fork the Repository
+## 1. Clone the Exercise Repository
 
-    * Before you begin, create your own copy of this repository.
+> [!CAUTION]
+> Do **NOT** fork the original exercise repository, as you may not be able to change the visibility
+> of a forked repository on GitHub.
 
-      1. Click Fork in the upper-right corner.  
-          <img src="forking-1.png" alt="forking repo-1" width="500"/>  
-      2. Create the fork under your own GitHub account.  
-          <img src="forking-2.png" alt="forking repo-2" width="500"/>  
+> [!TIP]
+> Skip this step if you have already set up your private repository (by forking). Proceed to Step 2
+> and navigate to your existing local repository directory instead of cloning the original exercise
+> repository again.
 
-    * You now have your own copy of the repository. Complete all exercises in your fork, not in the
-      original repository.
+Clone the original exercise repository to your local machine:
 
-2. Clone Your Fork
+``` bash
+git clone https://github.tik.uni-stuttgart.de/ac137293/agentic-robotics
+```
 
-    * Clone your fork to your local machine. Replace <your-username> with your TIK GitHub username.
+## 2. Create Your Private Repository
 
-        ``` bash
-        git clone https://github.tik.uni-stuttgart.de/<your-username>/agentic-robotics-group-xx.git
-        cd agentic-robotics-group-xx
-        ```
+* Create an **empty private repository** under your TIK GitHub account. Do **NOT** initialize it
+  with a README, license, or `.gitignore`.  
+  <img src="image.png" alt="creating a private repo" width="520"/>  
 
-3. Set Up Your Environment
+* Open a terminal on your PC and configure your private repository as `origin` and the original
+  exercise repository as `upstream`:
 
-    * Follow the setup instructions provided for the exercises. Install any required dependencies
-      and make sure your environment is working before you start.
+  ``` bash
+  cd agentic-robotics                             # The original exercise repository's root directory
+  git remote rename origin upstream               # Rename the existing remote (original exercise repo) to upstream
+  git remote add origin <your-private-repo-link>  # Add the student's private repository as origin
+  git push -u origin main                         # Push the original exercise's repository history to your private repository
+  ```
 
-4. Work on the Exercises
+> [!NOTE]
+> Please append `group-xx` to your private repository's name.
 
-    * Read the instructions for each exercise carefully.
-    * Complete the exercises in the designated files or directories.
-    * Keep your changes organized and follow the existing project structure.
-    * Test your solutions before committing your changes.
+> [!IMPORTANT]
+> Complete all exercises in your private repository and push your changes to **origin**, which points to
+> your private repository.
 
-5. Commit and Push Your Changes
+## 3. Workflow: Get New Exercises
 
-    * Save your work regularly using Git.
+Whenever new exercises or updates are published, synchronize your local repository:
 
-        ``` bash
-        git add .
-        git commit -m "Complete exercise 1"
-        git push origin main
-        ```
+``` bash
+git status
+git add .
+git commit -m "Save current work"
+git fetch upstream
+git switch main
+git merge upstream/main
+git push origin main
+```
 
-6. Keep Your Work Up to Date
+Your private repository will now contain the latest exercises alongside your solutions.
 
-    * When new exercises or corrections are added to the original repository, you may need to
-    synchronize your fork with the upstream repository.
-    * You can do this through GitHub's Sync fork feature.
+> [!TIP]
+> If your working tree is clean, skip the `git add` and `git commit` commands. Always save your work
+> before merging updates.
 
-7. Submission
+> [!WARNING]
+> Resolve any merge conflicts before pushing. Avoid `git reset --hard` and `git push --force`, as
+> they may cause you to lose work.
 
-    * All required exercise tasks are completed.
-    * Your latest changes have been pushed to your GitHub fork within the submission deadline.
-    * Your repository is accessible to the instructor.
-    * Any additional submission requirements have been fulfilled.
+## 4. Set Up Your Environment
 
-8. Would you need any help?
+Follow the setup instructions provided for the exercises. Install the required dependencies and make
+sure your environment is working before you start.
 
-    * If you encounter problems, first check the exercise instructions. If you still need help,
-    contact the instructor and include a clear description of the issue and any relevant error
-    messages.
+## 5. Work on the Exercises
 
-Good luck, and have fun working through the exercises! :)
+* Read the instructions for each exercise carefully.
+* Complete the exercises in the designated files or directories.
+* Keep your changes organized and follow the existing project structure.
+* Test your solutions before committing your changes.
+
+## 6. Commit and Push Your Changes
+
+Save your work regularly using Git.
+
+``` bash
+git add .
+git commit -m "Complete exercise 1"
+git push origin main
+```
+
+## 7. Keep Your Work Up to Date
+
+When new exercises or corrections are added to the original repository, you may need to synchronize
+your private repository with the upstream repository.
+
+## 8. Submission
+
+* All required exercise tasks are completed.
+* Your latest changes have been pushed to your private repository in GitHub within the
+submission deadline.
+* Your repository is accessible to the instructor.
+* Any additional submission requirements have been fulfilled.
+
+## 9. Would you need any help?
+
+If you encounter problems, first check the exercise instructions. If you still need help,
+contact the instructor and include a clear description of the issue and any relevant error
+messages.
+
+Good luck, and have fun working through the exercises! :slightly_smiling_face:
