@@ -41,7 +41,21 @@ def estimate_cube_pose(det: Detection, depth: np.ndarray, K: np.ndarray, T_base_
     transforming valid points into the base frame and analysing the top face. Return the estimated
     pose if sufficient valid depth data is available; otherwise, return None.
     """
-    raise NotImplementedError("TODO: implement localization:estimate_cube_pose")
+    P, uv = backproject_depth(depth, K, det.mask)
+    if len(P) < 8: return None
+    B = transform_points(T_base_cam, P)
+    # The visible top face is the high, nearly horizontal depth cluster.
+    ztop = np.quantile(B[:,2], .75)
+    top = B[B[:,2] >= ztop - max(.004, cube_size*.18)]
+    if len(top) < 5: top = B
+    xy = np.median(top[:,:2], axis=0)
+    zc = float(np.median(top[:,2]) - cube_size/2)
+    # PCA on top-face points; square symmetry removes the quarter-turn ambiguity.
+    C = top[:,:2] - np.mean(top[:,:2], axis=0)
+    cov = C.T @ C / max(len(C),1)
+    vals, vecs = np.linalg.eigh(cov)
+    yaw = math.atan2(vecs[1, -1], vecs[0, -1])
+    return CubeEstimate(det.color, np.array([xy[0], xy[1], zc]), wrap_cube_yaw(yaw), len(top))
 
 
 def estimate_bin_pose(rgb: np.ndarray, depth: np.ndarray, K: np.ndarray, T_base_cam: np.ndarray,
@@ -52,4 +66,32 @@ def estimate_bin_pose(rgb: np.ndarray, depth: np.ndarray, K: np.ndarray, T_base_
     only when the detected object matches the expected bin size; otherwise, return None to indicate
     that no reliable detection was found.
     """
-    raise NotImplementedError("TODO: implement localization:estimate_bin_pose")
+    P, _ = backproject_depth(depth, K)
+    if len(P) < 40: return None
+    B = transform_points(T_base_cam, P)
+    # Candidate tan surfaces: segmentation by base height in the expected bin footprint prior.
+    lo, hi = bin_info.search_x
+    ylo, yhi = bin_info.search_y_abs
+    region = (B[:,0] >= lo-.12) & (B[:,0] <= hi+.12) & (np.abs(B[:,1]) >= ylo-.18) & (np.abs(B[:,1]) <= yhi+.18)
+    # Bin floor/walls are near table height; find dense points with warm, low-chroma RGB.
+    rgbf = np.asarray(rgb, dtype=float)
+    if rgbf.max() > 1.5: rgbf /= 255.
+    # Recreate pixel index alignment for all valid depth points.
+    _, uv = backproject_depth(depth, K)
+    pix = rgbf[uv[:,1], uv[:,0]]
+    tan = (pix[:,0] > pix[:,2]*1.12) & (pix[:,0] > .20) & (pix[:,1] > .13) & (pix[:,0] < .85)
+    cand = B[region & tan]
+    if len(cand) < 50: return None
+    # Robust XY cluster: bin spans about 26 cm; reject sparse background by local occupancy.
+    from scipy.spatial import cKDTree
+    tree = cKDTree(cand[:,:2]); counts = tree.query_ball_point(cand[:,:2], .055, return_length=True)
+    core = cand[counts >= max(8, int(.04*len(cand)))]
+    if len(core) < 30: core = cand
+    med = np.median(core[:,:2], axis=0)
+    # Estimate square orientation from the dominant horizontal edge directions via PCA.
+    C = core[:,:2] - med
+    cov = C.T @ C / max(len(C), 1)
+    vals, vecs = np.linalg.eigh(cov)
+    yaw = wrap_cube_yaw(math.atan2(vecs[1,-1], vecs[0,-1]))
+    if not (lo-.12 <= med[0] <= hi+.12 and ylo-.18 <= abs(med[1]) <= yhi+.18): return None
+    return BinEstimate(med, yaw, len(core))

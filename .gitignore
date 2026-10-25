@@ -211,3 +211,6 @@ __marimo__/
 
 # Miscelleneous
 MUJOCO_LOG.TXT
+
+# Exercise-specific virtual environment
+/ex1_pick_and_place/.venv/
