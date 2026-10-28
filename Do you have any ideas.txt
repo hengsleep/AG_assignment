@@ -1,0 +1,54 @@
+Do you have any ideas about what parts would u like to take
+codex
+
+```
+	git fetch origin
+	git status
+	git log --oneline HEAD..origin/main
+	git pull --no-rebase origin main
+```
+
+person A:
+Perception & Localization
+
+person B:
+Transforms & Kinematics
+
+person C:
+Planning, Control & Grasping
+
+
+extra work:
+write README.md
+integration of agent.py
+
+do not modifie the Interfaces (input and output parameters) of the function like:
+------------------------------------------------------------------------------------------
+@dataclass
+class PickPlaceGoal:
+    cube: CubeEstimate
+    place_xy: np.ndarray   # (2,) where the cube centre should end up, BASE frame [m]
+    place_yaw: float       # hand/cube yaw to use while placing, in (-pi/4, pi/4]
+
+
+def plan_task(estimates: list[CubeEstimate], task: TaskInfo, occupied_bin_xy=()) -> list[PickPlaceGoal]:
+    """
+    TODO(T4.1): implement task planning to select and prioritize cube-placement goals based on
+    the requested colours, existing placements, and bin-slot assignments. Assign each eligible cube
+    a valid, unoccupied destination while respecting required clearances and colour-specific slots,
+    align placements with the bin walls, and return the goals in a sensible execution order.
+    """
+    raise NotImplementedError("TODO: implement planning:plan_task")
+
+
+def solve_ik(model: mujoco.MjModel, T_target: np.ndarray, q_init: np.ndarray, max_iter: int = 300,
+             pos_tol: float = 1e-4, rot_tol: float = 1e-3) -> np.ndarray | None:
+    """
+    TODO(T4.2): implement numerical inverse kinematics for the robot's hand using the geometric
+    Jacobian to iteratively minimize the 6D pose error while respecting joint limits. Return a valid
+    7-joint configuration if the target pose meets the specified position and rotation tolerances;
+    otherwise, return `None`. Use a separate MjData instance to avoid modifying the robot model.
+    """
+    raise NotImplementedError("TODO: implement planning:solve_ik")
+------------------------------------------------------------------------------------------
+
