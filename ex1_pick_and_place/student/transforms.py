@@ -12,15 +12,21 @@ HAND_YAW = -np.pi / 4     # hand frame is the flange rotated by -45 deg about z
 
 def make_T(R: np.ndarray, t: np.ndarray) -> np.ndarray:
     """TODO(T3.1): 4x4 homogeneous transform from a 3x3 rotation and a 3-vector."""
+    R = np.asarray(R, dtype=float)
+    t = np.asarray(t, dtype=float)
+    if R.size != 9 or t.size != 3:
+        raise ValueError("R must contain 9 values and t must contain 3 values")
     T = np.eye(4, dtype=float)
-    T[:3, :3] = np.asarray(R, dtype=float).reshape(3, 3)
-    T[:3, 3] = np.asarray(t, dtype=float).reshape(3)
+    T[:3, :3] = R.reshape(3, 3)
+    T[:3, 3] = t.reshape(3)
     return T
 
 
 def invert_T(T: np.ndarray) -> np.ndarray:
     """TODO(T3.2): inverse of a rigid transform WITHOUT calling np.linalg.inv (use R^T)."""
     T = np.asarray(T, dtype=float)
+    if T.shape != (4, 4):
+        raise ValueError("T must have shape (4, 4)")
     R = T[:3, :3]
     out = np.eye(4)
     out[:3, :3] = R.T
@@ -69,7 +75,10 @@ def camera_pose(q: np.ndarray, T_hand_cam: np.ndarray) -> np.ndarray:
 
 def transform_points(T: np.ndarray, P: np.ndarray) -> np.ndarray:
     """TODO(T3.7): apply T to an (N, 3) array of points, return (N, 3)."""
-    P = np.asarray(P, dtype=float).reshape(-1, 3)
+    P = np.asarray(P, dtype=float)
+    if P.size % 3:
+        raise ValueError("P must contain 3D points")
+    P = P.reshape(-1, 3)
     return P @ np.asarray(T)[:3, :3].T + np.asarray(T)[:3, 3]
 
 
@@ -84,9 +93,14 @@ def backproject_depth(depth: np.ndarray, K: np.ndarray, mask: np.ndarray | None 
     Back-project valid depth pixels. Returns (points_cam (N,3), pixels_uv (N,2)).
     """
     d = np.asarray(depth, dtype=float)
+    if d.ndim != 2:
+        raise ValueError("depth must be a 2D array")
     valid = np.isfinite(d) & (d > 0)
     if mask is not None:
-        valid &= np.asarray(mask, dtype=bool)
+        mask = np.asarray(mask, dtype=bool)
+        if mask.shape != d.shape:
+            raise ValueError("mask must have the same shape as depth")
+        valid &= mask
     v, u = np.nonzero(valid)
     z = d[v, u]
     K = np.asarray(K, dtype=float)

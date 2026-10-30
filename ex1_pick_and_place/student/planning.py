@@ -57,11 +57,19 @@ def solve_ik(model: mujoco.MjModel, T_target: np.ndarray, q_init: np.ndarray, ma
     7-joint configuration if the target pose meets the specified position and rotation tolerances;
     otherwise, return `None`. Use a separate MjData instance to avoid modifying the robot model.
     """
+    T_target = np.asarray(T_target, dtype=float)
+    q_init = np.asarray(q_init, dtype=float)
+    if T_target.shape != (4, 4) or q_init.shape != (7,) or not np.all(np.isfinite(T_target)) or not np.all(np.isfinite(q_init)):
+        return None
+    if max_iter <= 0 or pos_tol <= 0 or rot_tol <= 0:
+        return None
     data = mujoco.MjData(model)
     ids = np.array([model.joint("joint"+str(i)).qposadr[0] for i in range(1,8)])
     dofs = np.array([model.joint("joint"+str(i)).dofadr[0] for i in range(1,8)])
     hand = model.body("hand").id
-    q = np.clip(np.asarray(q_init, float).copy(), Q_MIN+1e-6, Q_MAX-1e-6)
+    lower = np.asarray(Q_MIN, dtype=float) + 1e-7
+    upper = np.asarray(Q_MAX, dtype=float) - 1e-7
+    q = np.clip(q_init.copy(), lower, upper)
     jp, jr = np.zeros((3, model.nv)), np.zeros((3, model.nv))
     for _ in range(max_iter):
         data.qpos[ids] = q
@@ -74,7 +82,10 @@ def solve_ik(model: mujoco.MjModel, T_target: np.ndarray, q_init: np.ndarray, ma
         mujoco.mj_jacBody(model, data, jp, jr, hand)
         J = np.vstack((jp[:,dofs], jr[:,dofs]))
         error = np.r_[ep, er]
-        dq = J.T @ np.linalg.solve(J@J.T + 0.0001*np.eye(6), error)
+        try:
+            dq = J.T @ np.linalg.solve(J@J.T + 0.0001*np.eye(6), error)
+        except np.linalg.LinAlgError:
+            return None
         dq *= min(1.0, 0.15/max(np.max(np.abs(dq)), 1e-12))
         q = np.clip(q+dq, Q_MIN+1e-6, Q_MAX-1e-6)
     return None
@@ -87,12 +98,16 @@ def cartesian_path(model: mujoco.MjModel, q_start: np.ndarray, T_target: np.ndar
     using the previous solution as the initial estimate, returning the complete joint trajectory if
     all samples are valid and continuous, or `None` if IK fails or a joint discontinuity is detected.
     """
+    q_start = np.asarray(q_start, dtype=float)
+    T_target = np.asarray(T_target, dtype=float)
+    if q_start.shape != (7,) or T_target.shape != (4, 4) or step <= 0 or not np.all(np.isfinite(q_start)) or not np.all(np.isfinite(T_target)):
+        return None
     T0 = fk_hand(q_start)
     rotations = Rotation.from_matrix(np.stack([T0[:3,:3], T_target[:3,:3]]))
     slerp = Slerp([0,1], rotations)
     angle = (rotations[1]*rotations[0].inv()).magnitude()
     n = max(1, int(np.ceil(np.linalg.norm(T_target[:3,3]-T0[:3,3])/step)), int(np.ceil(angle/0.08)))
-    path = [np.asarray(q_start).copy()]
+    path = [q_start.copy()]
     for t in np.linspace(0,1,n+1)[1:]:
         T = np.eye(4)
         T[:3,:3] = slerp(t).as_matrix()
