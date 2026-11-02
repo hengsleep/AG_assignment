@@ -118,7 +118,9 @@ class PickPlaceAgent:
     def scan(self):
         """Observes the scene and returns cube positions."""
         T_scan = _top_down_hand_pose(SCAN_TCP, 0.0)
-        self.goto_pose(T_scan)
+        if not self.goto_pose(T_scan):
+            self.log.append("scan: observation pose unreachable")
+            return []
         for _ in range(10):  # let the arm stop shaking before taking the picture
             self.robot.step()
         obs = self.robot.get_observation()
@@ -142,7 +144,32 @@ class PickPlaceAgent:
         collision checker accordingly and log the result. If the bin pose is already known, return
         success immediately; otherwise, log a failure if the search is unsuccessful.
         """
-        raise NotImplementedError("TODO: implement agent:locate_bin")
+        if self.task.bin.pose_known:
+            return True
+
+        for index, T_hand in enumerate(self.bin_scan_poses(), start=1):
+            if not self.goto_pose(T_hand, gripper_width=0.08):
+                self.log.append(f"locate_bin: scan pose {index} unreachable")
+                continue
+            for _ in range(5):
+                self.robot.step()
+            obs = self.robot.get_observation()
+            T_base_cam = camera_pose(obs.q, self.robot.T_hand_cam)
+            estimate = estimate_bin_pose(obs.rgb, obs.depth, self.robot.K, T_base_cam, self.task.bin)
+            if estimate is None:
+                self.log.append(f"locate_bin: no bin detected at scan pose {index}")
+                continue
+
+            self.task = self.task.with_bin_pose(estimate.position, estimate.yaw)
+            self.checker = self.robot.collision_checker(task=self.task)
+            self.log.append(
+                f"locate_bin: estimated centre ({estimate.position[0]:.3f}, "
+                f"{estimate.position[1]:.3f}), yaw {estimate.yaw:.3f} rad"
+            )
+            return True
+
+        self.log.append("locate_bin: failed to localise bin")
+        return False
 
     def pick_and_place(self, goal) -> bool:
         """
@@ -151,13 +178,65 @@ class PickPlaceAgent:
         record only after the cube is successfully released. Return True on successful placement or
         False if any part of the operation fails.
         """
-        raise NotImplementedError("TODO: implement agent:pick_and_place")
+        color = goal.cube.color
+
+        def failed(status: GraspStatus, reason: str) -> bool:
+            action = self.policy.next_action(color, status)
+            self.log.append(f"pick_and_place {color}: {reason} ({action.value})")
+            return False
+
+        grasp = plan_grasp(goal.cube, self.task.cube_size)
+        open_gripper(self.robot, 0.08, duration=0.2)
+        if not self.goto_pose(grasp.T_pregrasp, gripper_width=0.08):
+            return failed(GraspStatus.EMPTY, "pre-grasp motion failed")
+        if not self.line_to(grasp.T_grasp):
+            return failed(GraspStatus.EMPTY, "Cartesian approach failed")
+
+        width = close_gripper(self.robot)
+        status = classify_grasp(width, self.task.cube_size)
+        action = self.policy.next_action(color, status)
+        if action is not Action.CONTINUE:
+            self.log.append(f"pick_and_place {color}: grasp {status.value} ({action.value})")
+            open_gripper(self.robot, 0.08, duration=0.2)
+            return False
+
+        def holding() -> bool:
+            return still_holding(self.robot.get_joint_state()[2], self.task.cube_size)
+
+        if not self.line_to(grasp.T_lift, monitor=holding):
+            current = classify_grasp(self.robot.get_joint_state()[2], self.task.cube_size)
+            return failed(current, "lost cube during lift or lift motion failed")
+
+        T_approach, T_release = plan_place(
+            goal.place_xy, goal.place_yaw, self.task.bin_floor_top,
+            self.task.cube_size, transit_z=self.transit_z,
+        )
+        if not self.goto_pose(T_approach, gripper_width=width, monitor=holding):
+            current = classify_grasp(self.robot.get_joint_state()[2], self.task.cube_size)
+            return failed(current, "placement approach failed or cube was dropped")
+        if not self.line_to(T_release, monitor=holding):
+            current = classify_grasp(self.robot.get_joint_state()[2], self.task.cube_size)
+            return failed(current, "placement descent failed or cube was dropped")
+
+        open_gripper(self.robot, RELEASE_WIDTH, duration=0.35)
+        self.placed_bin_xy.append(np.asarray(goal.place_xy, dtype=float).copy())
+        self.log.append(f"pick_and_place {color}: placed successfully")
+        # Lift straight out of the bin before attempting a joint-space transit. A
+        # joint-space route from the release pose can intersect the near wall even
+        # when the vertical retreat is clear, leaving the wrist trapped at bin level.
+        if not self.line_to(T_approach):
+            self.log.append(f"pick_and_place {color}: vertical retreat failed")
+        return True
 
     def run(self) -> None:
         if not self.locate_bin():
             return
+        start_time = self.robot.time
         max_rounds = 4 * len(self.task.pick_colors) + 4
         for _ in range(max_rounds):
+            if self.robot.time - start_time >= self.task.time_limit_s:
+                self.log.append("run: task time limit reached")
+                break
             goals = plan_task(self.scan(), self.task, self.placed_bin_xy)
             goals = [g for g in goals if g.cube.color not in self.policy.given_up]
             if not goals:

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from enum import Enum
 
+import numpy as np
+
 
 class GraspStatus(Enum):
     HELD = "held"               # fingers stopped on something cube-sized
@@ -22,7 +24,17 @@ def classify_grasp(width: float, cube_size: float, tol: float = 0.012) -> GraspS
     size, distinguishing between a successful grasp (`HELD`), an empty grasp (`EMPTY`), and a misaligned
     grasp (`MISALIGNED`) using the specified tolerance thresholds.
     """
-    raise NotImplementedError("TODO: implement recovery:classify_grasp")
+    width, cube_size, tol = float(width), float(cube_size), float(tol)
+    if not all(map(lambda x: x >= 0, (width, cube_size, tol))):
+        raise ValueError("width, cube_size, and tol must be non-negative")
+    # With no object between the fingers the commanded close reaches nearly zero.
+    if width <= min(tol, 0.006):
+        return GraspStatus.EMPTY
+    # A square cube may be grasped on a face or diagonally; the corresponding
+    # jaw gaps range from one edge to sqrt(2) times the edge length.
+    if cube_size - tol <= width <= np.sqrt(2.0) * cube_size + tol:
+        return GraspStatus.HELD
+    return GraspStatus.MISALIGNED
 
 
 def still_holding(width: float, cube_size: float, tol: float = 0.015) -> bool:
@@ -31,7 +43,8 @@ def still_holding(width: float, cube_size: float, tol: float = 0.015) -> bool:
     current finger gap remains consistent with a successful grasp. Return `True` if the cube appears
     to be held and `False` if a drop is detected.
     """
-    raise NotImplementedError("TODO: implement recovery:still_holding")
+    width, cube_size, tol = float(width), float(cube_size), float(tol)
+    return width > min(tol, 0.006) and cube_size - tol <= width <= np.sqrt(2.0) * cube_size + tol
 
 
 class RecoveryPolicy:
@@ -48,4 +61,12 @@ class RecoveryPolicy:
         self.given_up: set[str] = set()
 
     def next_action(self, color: str, status: GraspStatus) -> Action:
-        raise NotImplementedError("TODO: implement recovery:next_action")
+        if status is GraspStatus.HELD:
+            self.failures[color] = 0
+            return Action.CONTINUE
+        failures = self.failures.get(color, 0) + 1
+        self.failures[color] = failures
+        if failures < self.max_attempts:
+            return Action.RESCAN_RETRY
+        self.given_up.add(color)
+        return Action.GIVE_UP
