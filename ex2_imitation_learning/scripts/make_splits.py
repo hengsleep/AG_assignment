@@ -4,7 +4,6 @@
     python scripts/make_splits.py                               # writes data/magni_demos/splits.json
     python scripts/make_splits.py --val-fraction 0.2 --seed 1
 
-The test data are the evaluation splits of configs/env.yaml, which are never recorded.
 """
 from __future__ import annotations
 
@@ -42,10 +41,8 @@ def main() -> None:
         eps = [by_idx[i] for i in splits[name]]
         print(f"{name:5s}: {len(eps):4d} episodes, {sum(e.length for e in eps):6d} frames, "
               f"{len({e.layout_id for e in eps}):3d} layouts, outcomes {dict(Counter(e.outcome for e in eps))}")
-    test = [s for s in env_cfg.splits if s not in env_cfg.recordable_splits]
-    print(f"test : evaluation splits {test} (never recorded)")
     out = args.out or args.root / "splits.json"
-    save_splits(out, splits, {"val_fraction": frac, "seed": seed, "test_splits": test})
+    save_splits(out, splits, {"val_fraction": frac, "seed": seed})
     print("wrote", out)
 
 

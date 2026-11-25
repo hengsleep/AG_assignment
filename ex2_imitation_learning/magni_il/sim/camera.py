@@ -1,20 +1,18 @@
 """Front RGB camera rendered from the robot *pose* (provided infrastructure).
 
-Images are a pure function of ``(scenario, x, y, yaw)``: the renderer keeps
-its own :class:`mujoco.MjData`, places the robot at the given planar pose on
-the floor and renders the ``front_camera`` of the scene.  The same code path
-is used
+Images are a pure function of ``(scenario, x, y, yaw)``: the renderer keeps its own
+:class:`mujoco.MjData`, places the robot at the given planar pose on the floor and renders the
+``front_camera`` of the scene.
 
-* offline, to render images for recorded demonstrations from their stored
-  poses (``magni_il.data.images``) - so camera settings can be changed after
-  data collection, exactly like the LiDAR downsampling; and
-* online, by the environment/evaluator for camera-based policies,
+* offline, to render images for recorded demonstrations from their stored poses
+  (``magni_il.data.images``) - so camera settings can be changed after data collection, exactly like
+  the LiDAR downsampling; and
+* online, by the environment/evaluator for camera-based policies, so training and test images are
+  produced identically.
 
-so training and test images are produced identically.
-
-Headless machines need an off-screen OpenGL backend: set ``MUJOCO_GL=egl``
-(GPU) or ``MUJOCO_GL=osmesa`` (software, e.g. Docker/Gradescope) *before*
-Python imports ``mujoco``.  Desktop sessions work with the default (GLFW).
+Headless machines need an off-screen OpenGL backend: set ``MUJOCO_GL=egl`` (GPU) or
+``MUJOCO_GL=osmesa`` (software, e.g. Docker/Gradescope) *before* Python imports ``mujoco``. Desktop
+sessions work with the default (GLFW).
 """
 from __future__ import annotations
 
@@ -95,7 +93,7 @@ class CameraRenderer:
         # The scene built by update_scene (shadow/light state) depends on the previous call, so
         # the first update after a pose or scenario change is history-dependent.  Discarded
         # warm-up passes make the image a pure function of (scenario, pose), as the offline
-        # re-rendering path requires (checked by tests/test_camera_config.py).
+        # re-rendering path requires.
         for _ in range(WARMUP_RENDERS):
             r.update_scene(d, camera=self.camera_id, scene_option=self.option)
         r.update_scene(d, camera=self.camera_id, scene_option=self.option)
