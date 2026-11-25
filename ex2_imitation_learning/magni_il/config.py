@@ -1,4 +1,4 @@
-"""Typed configuration objects for the simulator and the evaluation protocol.
+"""Typed configuration objects for the simulator, the teleoperation and the four tasks.
 
 Every configuration is a (frozen) dataclass that can be created from / written
 to YAML. Unknown keys raise :class:`ConfigError` so that typos in YAML files are
@@ -210,6 +210,10 @@ class SplitSpec:
     recordable: bool = False  # True for the splits on which demonstrations may be recorded
 
 
+# the same task under an earlier way of computing the fingerprint (datasets recorded before stay valid)
+_TASK_FINGERPRINT_ALIASES: dict[str, str] = {"4b63528a7f56": "0bad10bdd7a4"}
+
+
 @dataclass(frozen=True)
 class EnvConfig:
     robot: RobotConfig = field(default_factory=RobotConfig)
@@ -229,7 +233,7 @@ class EnvConfig:
     max_cylinders: int = 16
     max_goals: int = 4
 
-    # I/O
+    # ----------------------------------------------------------------- I/O
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "EnvConfig":
         cfg = dataclass_from_dict(cls, data)
@@ -260,12 +264,18 @@ class EnvConfig:
         return stable_hash(self.to_dict())
 
     def task_fingerprint(self) -> str:
-        """Hash of everything except the student-configurable sensor settings."""
+        """Hash of the task as it is recorded: everything except the student-configurable
+        sensor settings, restricted to the recordable splits and their distributions."""
         d = self.to_dict()
         for section, keys in SENSOR_OVERRIDE_KEYS.items():
             for k in keys:
                 d[section].pop(k, None)
-        return stable_hash(d)
+        rec = {n: s for n, s in d["splits"].items() if s["recordable"]}
+        d["splits"] = rec
+        d["distributions"] = {n: v for n, v in d["distributions"].items()
+                              if any(s["distribution"] == n for s in rec.values())}
+        h = stable_hash(d)
+        return _TASK_FINGERPRINT_ALIASES.get(h, h)
 
     def sensor_settings(self) -> dict[str, dict[str, Any]]:
         """The student-configurable sensor values (what sensors.yaml may set)."""
@@ -347,16 +357,10 @@ def apply_sensor_overrides(env: Mapping[str, Any], sensors: Mapping[str, Any],
 # --------------------------------------------------------------------------- #
 @dataclass(frozen=True)
 class InstructionConfig:
-    """Instruction templates; ``{color}`` is replaced by the target's colour name.
-
-    ``seen`` phrasings may be used for recording and training, ``unseen`` ones
-    are reserved for evaluating language generalisation and must never be used
-    for training.
-    """
+    """Instruction templates; ``{color}`` is replaced by the target's colour name."""
 
     seen: tuple[str, ...] = ("drive to the {color} flag", "go to the {color} flag",
                              "navigate to the {color} flag")
-    unseen: tuple[str, ...] = ("head over to the {color} marker", "make your way to the {color} flag")
 
     @classmethod
     def from_yaml(cls, path: str | Path | None = None) -> "InstructionConfig":
@@ -369,11 +373,9 @@ class InstructionConfig:
     def validate(self) -> None:
         if not self.seen:
             raise ConfigError("instructions.seen must not be empty")
-        for t in self.seen + self.unseen:
+        for t in self.seen:
             if t.count("{color}") != 1:
                 raise ConfigError(f"instruction template {t!r} must contain '{{color}}' exactly once")
-        if set(self.seen) & set(self.unseen):
-            raise ConfigError("seen and unseen instruction templates must be disjoint")
 
     def to_dict(self) -> dict[str, Any]:
         return to_plain(self)
@@ -457,6 +459,222 @@ class DatasetConfig:
             raise ConfigError("dataset.chunk_size must be >= 1")
         if not (0.0 <= self.val_fraction < 1.0):
             raise ConfigError("dataset.val_fraction must be in [0, 1)")
+
+    def to_dict(self) -> dict[str, Any]:
+        return to_plain(self)
+
+
+# --------------------------------------------------------------------------- #
+# Task 3 - ACT
+# --------------------------------------------------------------------------- #
+EXECUTION_MODES = ("open_loop", "receding", "temporal_ensemble")
+
+
+@dataclass(frozen=True)
+class ACTModelConfig:
+    """Architecture of the Action Chunking Transformer (``configs/act.yaml``, section ``model``)."""
+
+    backbone: dict[str, Any] = field(default_factory=dict)  # settings of your image backbone (layers.py)
+    lidar_channels: tuple[int, ...] = (32, 64, 128)  # stride-2 Conv1d layers of the LiDAR encoder
+    d_model: int = 256
+    nhead: int = 8
+    enc_layers: int = 4
+    dec_layers: int = 1
+    cvae_layers: int = 4
+    ff_dim: int = 1024
+    latent_dim: int = 32
+    dropout: float = 0.1
+
+    def validate(self) -> None:
+        if not isinstance(self.backbone, Mapping):
+            raise ConfigError("act.model.backbone must be a mapping (your backbone settings)")
+        if self.d_model % self.nhead:
+            raise ConfigError("act.model.d_model must be divisible by act.model.nhead")
+        if min(self.enc_layers, self.dec_layers, self.cvae_layers, self.latent_dim, self.ff_dim) < 1:
+            raise ConfigError("act.model: layer counts, latent_dim and ff_dim must be >= 1")
+        if not self.lidar_channels:
+            raise ConfigError("act.model.lidar_channels must not be empty")
+        if not 0.0 <= self.dropout < 1.0:
+            raise ConfigError("act.model.dropout must be in [0, 1)")
+
+    @staticmethod
+    def upgrade(d: Mapping[str, Any]) -> dict[str, Any]:
+        """A model configuration stored by an earlier project version, in the current layout:
+        settings that are no longer fields of this class move into ``backbone``."""
+        d = dict(d)
+        backbone = d.get("backbone", {})
+        backbone = dict(backbone) if isinstance(backbone, Mapping) else {"name": backbone}
+        names = {f.name for f in dataclasses.fields(ACTModelConfig)}
+        for key in [k for k in d if k not in names]:
+            backbone[key] = d.pop(key)
+        d["backbone"] = backbone
+        return d
+
+
+@dataclass(frozen=True)
+class ACTTrainConfig:
+    """Optimisation, validation and checkpointing (``configs/act.yaml``, section ``train``)."""
+
+    steps: int = 20000  # optimiser steps
+    lr: float = 1e-4  # transformer, encoders, heads
+    lr_backbone: float = 1e-4  # image backbone (yours, layers.py)
+    weight_decay: float = 1e-4
+    warmup_steps: int = 500  # linear learning-rate warm-up
+    grad_clip: float = 10.0  # max gradient norm
+    kl_weight: float = 10.0  # beta of the CVAE objective
+    episode_splits: tuple[str, ...] = ("train",)  # recording splits trained on (ACT ignores language)
+    log_every: int = 100
+    val_every: int = 1000  # offline validation (L1 with z = 0)
+    val_batches: int | None = None  # limit the validation batches (None = all)
+    closed_loop_every: int = 5000  # closed-loop validation on held-out layouts (0 = off)
+    closed_loop_episodes: int = 10
+    checkpoint_every: int = 5000
+    seed: int = 0
+    device: str = "auto"  # auto | cpu | cuda | mps
+
+    def validate(self) -> None:
+        if self.steps < 1 or self.log_every < 1 or self.val_every < 1 or self.checkpoint_every < 1:
+            raise ConfigError("act.train: steps, log_every, val_every and checkpoint_every must be >= 1")
+        if self.lr <= 0 or self.lr_backbone < 0 or self.weight_decay < 0 or self.kl_weight < 0:
+            raise ConfigError("act.train: learning rates, weight_decay and kl_weight must be positive")
+        if self.closed_loop_every < 0 or self.closed_loop_episodes < 0 or self.warmup_steps < 0:
+            raise ConfigError("act.train: closed_loop_* and warmup_steps must be >= 0")
+        if not self.episode_splits:
+            raise ConfigError("act.train.episode_splits must not be empty")
+
+
+@dataclass(frozen=True)
+class ExecutionConfig:
+    """How predicted action chunks are executed (``configs/act.yaml``, section ``execution``)."""
+
+    mode: str = "temporal_ensemble"  # open_loop | receding | temporal_ensemble
+    n_exec: int = 10  # receding: actions executed before the next prediction
+    m: float = 0.01  # temporal_ensemble: weight exp(-m * i), i = 0 for the OLDEST prediction
+
+    def validate(self) -> None:
+        if self.mode not in EXECUTION_MODES:
+            raise ConfigError(f"act.execution.mode must be one of {EXECUTION_MODES}")
+        if self.n_exec < 1 or self.m < 0:
+            raise ConfigError("act.execution: n_exec must be >= 1 and m >= 0")
+
+
+@dataclass(frozen=True)
+class ACTConfig:
+    model: ACTModelConfig = field(default_factory=ACTModelConfig)
+    train: ACTTrainConfig = field(default_factory=ACTTrainConfig)
+    execution: ExecutionConfig = field(default_factory=ExecutionConfig)
+
+    @classmethod
+    def from_yaml(cls, path: str | Path | None = None) -> "ACTConfig":
+        from .paths import DEFAULT_ACT_CONFIG
+
+        cfg = dataclass_from_dict(cls, load_yaml(path or DEFAULT_ACT_CONFIG).get("act", {}), "act")
+        cfg.validate()
+        return cfg
+
+    def validate(self) -> None:
+        self.model.validate()
+        self.train.validate()
+        self.execution.validate()
+
+    def to_dict(self) -> dict[str, Any]:
+        return to_plain(self)
+
+
+# --------------------------------------------------------------------------- #
+# Task 4 - SmolVLA
+# --------------------------------------------------------------------------- #
+VLA_VARIANTS = ("A", "B", "C")
+SMOLVLA_MAX_STATE_DIM = 32  # smolvla_base pads the state to 32 values and cannot take more
+
+
+@dataclass(frozen=True)
+class VLAInputsConfig:
+    """What SmolVLA sees (``configs/vla.yaml``, section ``inputs``).
+
+    ``A``: camera only; ``B``: camera + a LiDAR image (a second camera);
+    ``C``: camera + LiDAR values in the state, after ``[v, w]``.
+    """
+
+    variant: str = "C"
+    lidar_state_size: int = 30  # C: number of LiDAR values in the state
+    lidar_image_size: int = 256  # B: side of the square LiDAR image (pixels)
+
+    @property
+    def uses_lidar_image(self) -> bool:
+        return self.variant == "B"
+
+    @property
+    def uses_lidar_state(self) -> bool:
+        return self.variant == "C"
+
+    @property
+    def state_dim(self) -> int:
+        return 2 + (self.lidar_state_size if self.uses_lidar_state else 0)
+
+    def validate(self) -> None:
+        if self.variant not in VLA_VARIANTS:
+            raise ConfigError(f"vla.inputs.variant must be one of {VLA_VARIANTS}")
+        if not 1 <= self.lidar_state_size <= SMOLVLA_MAX_STATE_DIM - 2:
+            raise ConfigError(f"vla.inputs.lidar_state_size must be in [1, {SMOLVLA_MAX_STATE_DIM - 2}]: SmolVLA "
+                              f"accepts at most {SMOLVLA_MAX_STATE_DIM} state values, 2 are [v, w]")
+        if not 32 <= self.lidar_image_size <= 1024:
+            raise ConfigError("vla.inputs.lidar_image_size must be in [32, 1024]")
+
+    @staticmethod
+    def upgrade(d: Mapping[str, Any]) -> dict[str, Any]:
+        """``d`` with the key names of earlier project versions renamed (``lidar_sectors``)."""
+        d = dict(d)
+        if "lidar_sectors" in d:
+            d.setdefault("lidar_state_size", d.pop("lidar_sectors"))
+            d.pop("lidar_sectors", None)
+        return d
+
+
+@dataclass(frozen=True)
+class VLATrainConfig:
+    """Fine-tuning with ``lerobot-train`` (``configs/vla.yaml``, section ``train``)."""
+
+    base_model: str = "lerobot/smolvla_base"
+    steps: int = 20000
+    batch_size: int = 32
+    n_action_steps: int = 10  # actions executed per prediction (0.5 s at 20 Hz)
+    save_freq: int = 5000
+    log_freq: int = 100
+    num_workers: int = 0
+    seed: int = 1000
+    device: str = "cuda"  # cuda | mps | cpu (cpu only for smoke tests)
+    episode_splits: tuple[str, ...] = ("train", "train_multi")  # recording splits trained on
+    extra_args: tuple[str, ...] = ()  # further lerobot-train arguments, e.g. "--policy.optimizer_lr=5e-5"
+
+    def validate(self) -> None:
+        if min(self.steps, self.batch_size, self.n_action_steps, self.save_freq, self.log_freq) < 1:
+            raise ConfigError("vla.train: steps, batch_size, n_action_steps, save_freq, log_freq must be >= 1")
+        if self.num_workers < 0:
+            raise ConfigError("vla.train.num_workers must be >= 0")
+        if not self.episode_splits:
+            raise ConfigError("vla.train.episode_splits must not be empty")
+
+
+@dataclass(frozen=True)
+class VLAConfig:
+    inputs: VLAInputsConfig = field(default_factory=VLAInputsConfig)
+    train: VLATrainConfig = field(default_factory=VLATrainConfig)
+
+    @classmethod
+    def from_yaml(cls, path: str | Path | None = None) -> "VLAConfig":
+        from .paths import DEFAULT_VLA_CONFIG
+
+        body = dict(load_yaml(path or DEFAULT_VLA_CONFIG).get("vla", {}))
+        if "inputs" in body:
+            body["inputs"] = VLAInputsConfig.upgrade(body["inputs"] or {})
+        cfg = dataclass_from_dict(cls, body, "vla")
+        cfg.validate()
+        return cfg
+
+    def validate(self) -> None:
+        self.inputs.validate()
+        self.train.validate()
 
     def to_dict(self) -> dict[str, Any]:
         return to_plain(self)

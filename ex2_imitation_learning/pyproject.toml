@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ex2-imitation-learning"
-version = "1.0.0"
+version = "2.0.0"
 description = "Imitation learning for mobile-robot navigation with the Magni robot in MuJoCo and LeRobot"
-readme = "ASSIGNMENT.md"
+readme = "README.md"
 requires-python = ">=3.12"
-license = { text = "MIT (code); Magni model MIT (see assets/magni/LICENSE)" }
-dependencies = ["mujoco==3.17.*", "lerobot[dataset]==0.7.0", "numpy>=2.0,<2.3", "pyyaml>=6.0", "matplotlib>=3.7"]
+license = { text = "MIT (code); Magni model MIT (see ../robots/magni/LICENSE)" }
+dependencies = ["mujoco==3.17.*", "lerobot[dataset,smolvla]==0.7.0", "numpy>=2.0,<2.3", "pyyaml>=6.0", "matplotlib>=3.7"]
 
 [tool.setuptools.packages.find]
 include = ["magni_il*"]

@@ -12,7 +12,7 @@ robot's start pose and the target.  :class:`ScenarioGenerator` maps
 * ``variant`` selects the **start pose and the target** inside that layout from an
   independent stream, so the same layout can be driven from many start poses and,
   with several goals, towards different targets (``variant=0`` is the default);
-* an optional ``salt`` creates additional private streams (graded evaluation).
+* an optional ``salt`` selects further, independent streams.
 
 Guarantees (checked on an inflated occupancy grid):
 
@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import heapq
 import math
-from dataclasses import dataclass, field
+from dataclasses import replace, dataclass, field
 from functools import lru_cache
 from typing import Any, Iterable, Sequence
 
@@ -199,7 +199,7 @@ class Scenario:
             "time_limit": self.time_limit,
             "los_blocked": self.los_blocked,
             "goal_visible_from": self.goal_visible_from,
-            "salted": self.salt != 0,  # never leak private salts into student-visible metadata
+            "salted": self.salt != 0,  # the salt value itself is never stored
         }
 
     @classmethod
@@ -243,6 +243,31 @@ class ScenarioGenerator:
 
     def generate_many(self, split: str, indices: Iterable[int], variant: int = 0) -> list[Scenario]:
         return [self.generate(split, i, variant) for i in indices]
+
+    def retarget(self, scenario: Scenario, target: int) -> Scenario:
+        """The same scene and start pose, with goal ``target`` as the target.
+
+        Used by the language tests (Task 4): "go to the other flag" is scored
+        against the flag that was named.  Path length, time limit and visibility
+        are recomputed for the new target.
+        """
+        if not 0 <= target < len(scenario.goals):
+            raise ValueError(f"target must be in [0, {len(scenario.goals)})")
+        if target == scenario.target:
+            return scenario
+        layout, grid = self._layout_cached(scenario.split, scenario.index)
+        dist = self._dist(scenario.split)[1]
+        goal = (scenario.goals[target].x, scenario.goals[target].y)
+        start = (scenario.start[0], scenario.start[1])
+        path = grid.path(start, goal, dist.inflation)
+        if path is None:
+            raise ScenarioGenerationError(f"{scenario.scenario_id}: goal {target} is not reachable from the start")
+        geo, points, to_go = path
+        limit = self.cfg.episode.time_limit_base + self.cfg.episode.time_limit_factor * geo / self.cfg.control.v_max
+        return replace(scenario, target=int(target), geodesic_distance=float(geo), time_limit=float(round(limit, 2)),
+                       los_blocked=bool(grid.segment_blocked(start, goal, dist.inflation)),
+                       goal_visible_from=float(round(grid.visible_from(points, to_go, goal), 3)),
+                       meta={**scenario.meta, "retargeted_from": scenario.target})
 
     def layout(self, split: str, index: int) -> Layout:
         return self._layout_cached(split, int(index))[0]
