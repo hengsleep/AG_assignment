@@ -26,8 +26,15 @@ def dataset_features(env_cfg: EnvConfig, use_videos: bool = True) -> dict[str, d
     * state: ``"float32"``, shape ``(2,)``, names ``["v", "w"]`` (measured velocity);
     * action: ``"float32"``, shape ``(2,)``, names ``["v", "w"]`` (commanded velocity).
     """
-    # TODO(student): build the feature dictionary
-    raise NotImplementedError("TODO(student): build the feature dictionary")
+    camera = env_cfg.camera
+    n = env_cfg.lidar.num_beams
+    return {
+        IMAGE_KEY: dict(dtype="video" if use_videos else "image", shape=(camera.height, camera.width, 3),
+                        names=["height", "width", "channels"]),
+        LIDAR_KEY: dict(dtype="float32", shape=(n,), names=[f"beam_{i:03d}" for i in range(n)]),
+        STATE_KEY: dict(dtype="float32", shape=(2,), names=["v", "w"]),
+        ACTION_KEY: dict(dtype="float32", shape=(2,), names=["v", "w"]),
+    }
 
 
 def make_frame(raw: RawObservation, action: np.ndarray, instruction: str) -> dict[str, Any]:
@@ -44,5 +51,16 @@ def make_frame(raw: RawObservation, action: np.ndarray, instruction: str) -> dic
     LiDAR scan or the velocity contain non-finite values, or if ``instruction``
     is not a non-empty string.
     """
-    # TODO(student): validate and copy the synchronised data
-    raise NotImplementedError("TODO(student): validate and copy the synchronised data")
+    image = np.asarray(raw.image)
+    if image.ndim != 3 or image.shape[2] != 3:
+        raise ValueError("expected an RGB camera image")
+    if not isinstance(instruction, str) or not instruction.strip():
+        raise ValueError("instruction must be a non-empty string")
+    frame = {IMAGE_KEY: np.array(image, dtype=np.uint8, order="C", copy=True), TASK_KEY: instruction}
+    for key, values in ((LIDAR_KEY, raw.lidar), (STATE_KEY, raw.velocity), (ACTION_KEY, action)):
+        array = np.array(values, dtype=np.float32, order="C", copy=True)
+        array.shape = (-1,) if key == LIDAR_KEY else (2,)
+        if not np.isfinite(array).all():
+            raise ValueError(f"{key} contains non-finite values")
+        frame[key] = array
+    return frame

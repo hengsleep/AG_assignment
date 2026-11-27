@@ -85,8 +85,9 @@ class TeleopSession:
         self.instruction = ""
         self.messages: list[str] = []
         self.episodes_saved = 0
-        # TODO(student): validate the split, initialise the bookkeeping
-        raise NotImplementedError("TODO(student): validate the split, initialise the bookkeeping")
+        if split not in env.cfg.recordable_splits:
+            raise ValueError(f"cannot record on {split}")
+        self._executed = np.zeros(2, dtype=np.float32)
 
     # metadata
     def episode_metadata(self) -> dict[str, Any]:
@@ -108,23 +109,83 @@ class TeleopSession:
 
     # episodes
     def start(self) -> None:
-        # TODO(student): load the first scenario
-        raise NotImplementedError("TODO(student): load the first scenario")
+        self.recorder.discard_episode()
+        scenario = self.env.generator.generate(self.split, self.index, self.variant)
+        self._raw, self._priv = self.env.reset(scenario)
+        self.instruction = self.instructions.sample(scenario)
+        self.controller.reset()
+        self._executed.fill(0)
+        self.state = EpisodeState.READY
 
-    # you may add helper methods here
+    def _finish(self, outcome: str) -> None:
+        if self.recorder.num_frames < self.cfg.min_frames:
+            self.recorder.discard_episode()
+            self.log("Discarded short recording")
+        elif outcome not in (OUTCOME_SUCCESS, OUTCOME_STOPPED) and not self.cfg.save_failures:
+            self.recorder.discard_episode()
+            self.log(f"Discarded {outcome}")
+        else:
+            index = self.recorder.save_episode(outcome)
+            if index is not None:
+                self.episodes_saved += 1
+                self.log(f"Saved episode {index}: {outcome}")
+        self.state = EpisodeState.READY
 
     def on_command(self, command: Command) -> None:
-        # TODO(student): dispatch one command
-        raise NotImplementedError("TODO(student): dispatch one command")
+        if command in DRIVE_COMMANDS:
+            if self.state == EpisodeState.ENDED:
+                self.log("Episode ended; restart to drive")
+            else:
+                self.controller.handle(command)
+        elif command in (Command.RESET_EPISODE, Command.NEW_START, Command.NEXT_SCENARIO):
+            if self.recorder.is_recording:
+                self.log("Discarded recording on reset")
+            if command == Command.NEW_START:
+                self.variant += 1
+            elif command == Command.NEXT_SCENARIO:
+                self.index += 1
+                self.variant = 0
+            self.start()
+        elif command == Command.RECORD_START:
+            if self.state == EpisodeState.READY:
+                self.recorder.start_episode(self.episode_metadata())
+                self.state = EpisodeState.RECORDING
+                self.log("Recording started")
+            else:
+                self.log(f"Cannot start recording while {self.state.value}")
+        elif command in (Command.RECORD_STOP, Command.RECORD_DISCARD):
+            if not self.recorder.is_recording:
+                self.log("No active recording")
+            elif command == Command.RECORD_STOP:
+                self._finish(OUTCOME_STOPPED)
+            else:
+                self.recorder.discard_episode()
+                self.state = EpisodeState.READY
+                self.log("Discarded recording")
 
     def tick(self) -> StepResult | None:
-        # TODO(student): one control step (observe, act, record, detect the end)
-        raise NotImplementedError("TODO(student): one control step (observe, act, record, detect the end)")
+        if self.state == EpisodeState.ENDED:
+            return None
+        result = self.env.step(self.controller.command())
+        self._executed = result.info["executed_action"].copy()
+        if self.recorder.is_recording:
+            if self.recorder.num_frames or not self.cfg.trim_idle_start or np.any(self._executed):
+                frame = make_frame(self._raw, self._executed, self.instruction)
+                self.recorder.add_frame(frame, sim_time=self._raw.t, pose=self._priv.pose)
+            if result.done:
+                self._finish(result.outcome.value)
+        self._raw, self._priv = result.raw, result.privileged
+        if result.done:
+            self.state = EpisodeState.ENDED
+        return result
 
     def status(self) -> SessionStatus:
-        # TODO(student): snapshot for the HUD
-        raise NotImplementedError("TODO(student): snapshot for the HUD")
+        return SessionStatus(state=self.state, scenario_id=self.env.scenario.scenario_id,
+                             instruction=self.instruction, time=self.env.time, time_limit=self.env.scenario.time_limit,
+                             setpoint=self.controller.setpoint, executed=self._executed.copy(), frames=self.recorder.num_frames,
+                             episodes_saved=self.episodes_saved, messages=list(self.messages), image=self._raw.image,
+                             outcome=self.env.outcome.value if self.state == EpisodeState.ENDED else None)
 
     def close(self) -> None:
-        # TODO(student): discard an unsaved recording, finalise the dataset
-        raise NotImplementedError("TODO(student): discard an unsaved recording, finalise the dataset")
+        self.recorder.discard_episode()
+        self.recorder.finalize()
