@@ -20,13 +20,12 @@ class InstructionSampler:
         self.seed = int(seed)
 
     def phrasings(self, scenario: Scenario) -> list[str]:
-        # TODO(student): fill every seen template
-        raise NotImplementedError("TODO(student): fill every seen template")
+        return [template.format(color=scenario.target_color) for template in self.cfg.seen]
 
     def canonical(self, scenario: Scenario) -> str:
-        # TODO(student): first phrasing
-        raise NotImplementedError("TODO(student): first phrasing")
+        return self.phrasings(scenario)[0]
 
     def sample(self, scenario: Scenario) -> str:
-        # TODO(student): deterministic choice per scenario
-        raise NotImplementedError("TODO(student): deterministic choice per scenario")
+        from random import Random
+
+        return Random(f"{self.seed}/{scenario.scenario_id}").choice(self.phrasings(scenario))

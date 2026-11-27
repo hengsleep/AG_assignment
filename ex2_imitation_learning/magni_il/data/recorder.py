@@ -80,33 +80,58 @@ class DemoRecorder:
         self.repo_id = repo_id
         self.session_meta = dict(session_meta or {})
         self._finalized = False
-        # TODO(student): create or resume the LeRobotDataset (check compatibility when resuming)
-        raise NotImplementedError("TODO(student): create or resume the LeRobotDataset (check compatibility when resuming)")
+        from lerobot.datasets import LeRobotDataset
+
+        if (self.root / "meta/info.json").is_file():
+            import json
+
+            info = json.loads((self.root / "meta/info.json").read_text(encoding="utf-8"))
+            existing = {k: v for k, v in info["features"].items() if k not in LEROBOT_DEFAULT_KEYS}
+            if info["fps"] != fps:
+                raise DatasetMismatchError("fps mismatch")
+            if existing.keys() != features.keys():
+                raise DatasetMismatchError(f"feature keys differ: {existing.keys() ^ features.keys()}")
+            for key, expected in features.items():
+                actual = existing[key]
+                types = {actual["dtype"], expected["dtype"]}
+                if tuple(actual["shape"]) != tuple(expected["shape"]) or (len(types) > 1 and types != {"image", "video"}):
+                    raise DatasetMismatchError(f"{key}: incompatible dtype or shape")
+            self.dataset = LeRobotDataset.resume(repo_id=repo_id, root=self.root)
+        else:
+            self.dataset = LeRobotDataset.create(repo_id=repo_id, root=self.root, fps=self.fps,
+                                                 robot_type=ROBOT_TYPE, features=features, use_videos=use_videos)
+        self._meta = None
+        self._times = []
+        self._poses = []
+        self._task = None
+        records = self.sidecar()
+        self._sensors = records[0].get("sensors") if records else None
 
     # you may add helper methods here
 
     # ------------------------------------------------------------ queries
     @property
     def is_recording(self) -> bool:
-        # TODO(student): recording state
-        raise NotImplementedError("TODO(student): recording state")
+        return self._meta is not None
 
     @property
     def num_frames(self) -> int:
         """Frames buffered in the current episode (0 when not recording)."""
-        # TODO(student): buffered frame count
-        raise NotImplementedError("TODO(student): buffered frame count")
+        return len(self._times)
 
     @property
     def num_episodes(self) -> int:
         """Episodes in the dataset (saved in earlier sessions included)."""
-        # TODO(student): episodes in the dataset
-        raise NotImplementedError("TODO(student): episodes in the dataset")
+        return self.dataset.meta.total_episodes
 
     # ----------------------------------------------------------- protocol
     def start_episode(self, meta: dict[str, Any]) -> None:
-        # TODO(student): begin buffering an episode
-        raise NotImplementedError("TODO(student): begin buffering an episode")
+        if self.is_recording or self._finalized:
+            raise RuntimeError("recorder is busy or closed")
+        if self._sensors is not None and meta.get("sensors", self._sensors) != self._sensors:
+            raise DatasetMismatchError("sensor settings differ")
+        self._meta = dict(meta)
+        self._task = None
 
     def add_frame(self, frame: dict[str, Any], *, sim_time: float, pose: Sequence[float]) -> None:
         """Buffer one frame; ``sim_time`` (s) and ``pose`` ``[x, y, yaw]`` go to the sidecar only.
@@ -115,8 +140,15 @@ class DemoRecorder:
         ``frame`` itself is not modified (LeRobot's ``add_frame`` changes the dict it
         receives, so hand it a copy).
         """
-        # TODO(student): buffer one frame
-        raise NotImplementedError("TODO(student): buffer one frame")
+        if not self.is_recording:
+            raise RuntimeError("no active recording")
+        task = frame[TASK_KEY]
+        if self.num_frames and task != self._task:
+            raise ValueError("task changed within episode")
+        self.dataset.add_frame(dict(frame))
+        self._times.append(float(sim_time))
+        self._poses.append(list(pose))
+        self._task = task
 
     def save_episode(self, outcome: str, extra: dict[str, Any] | None = None) -> int | None:
         """Write the buffered episode; returns its episode index, or ``None`` if it had no frames.
@@ -124,18 +156,43 @@ class DemoRecorder:
         ``outcome`` must be one of ``OUTCOMES`` (``ValueError`` otherwise; the episode
         then stays buffered and recording).  After a successful call the recorder is idle.
         """
-        # TODO(student): save one episode and its sidecar record
-        raise NotImplementedError("TODO(student): save one episode and its sidecar record")
+        if not self.is_recording:
+            raise RuntimeError("no active recording")
+        if outcome not in OUTCOMES:
+            raise ValueError(f"unknown outcome {outcome}")
+        if not self.num_frames:
+            self.discard_episode()
+            return None
+        index = self.num_episodes
+        record = {**self._meta, **self.session_meta, **(extra or {})}
+        record.setdefault("synthetic", False)
+        record.update(episode_index=index, length=self.num_frames, task=self._task, outcome=outcome,
+                      sim_time=self._times, pose=self._poses, fps=self.fps, versions=library_versions(),
+                      recorded_at=_dt.datetime.now(_dt.timezone.utc).isoformat())
+        self.dataset.save_episode()
+        append_sidecar(self.root, record)
+        self._sensors = record.get("sensors")
+        self._meta = None
+        self._times = []
+        self._poses = []
+        return index
 
     def discard_episode(self) -> int:
         """Drop the buffered frames; returns how many were dropped (0 if not recording)."""
-        # TODO(student): drop the buffered episode
-        raise NotImplementedError("TODO(student): drop the buffered episode")
+        count = self.num_frames
+        if count:
+            self.dataset.clear_episode_buffer()
+        self._times = []
+        self._poses = []
+        self._meta = None
+        return count
 
     def finalize(self) -> None:
         """Discard an unsaved episode and close the dataset files; safe to call twice."""
-        # TODO(student): close the dataset exactly once
-        raise NotImplementedError("TODO(student): close the dataset exactly once")
+        if not self._finalized:
+            self.discard_episode()
+            self.dataset.finalize()
+            self._finalized = True
 
     def sidecar(self) -> list[dict[str, Any]]:
         """All sidecar records of the dataset (provided)."""

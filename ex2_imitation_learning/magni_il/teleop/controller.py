@@ -53,32 +53,43 @@ class TeleopController:
         self.spec = spec
         self.cfg = cfg
         self.presses = 0
-        # TODO(student): validate cfg, compute the limits, initialise the set-point
-        raise NotImplementedError("TODO(student): validate cfg, compute the limits, initialise the set-point")
+        for value in (cfg.v_step, cfg.w_step, cfg.v_limit, cfg.w_limit):
+            if value is not None and not (np.isfinite(value) and value > 0):
+                raise ValueError("speed steps and limits must be positive")
+        v_limit = cfg.v_limit or np.inf
+        w_limit = min(cfg.w_limit or np.inf, spec.w_max)
+        self._low = np.array([max(spec.v_min, -v_limit), -w_limit], dtype=float)
+        self._high = np.array([min(spec.v_max, v_limit), w_limit], dtype=float)
+        self._target = np.zeros(2)
 
     @property
     def limits(self) -> tuple[np.ndarray, np.ndarray]:
         """``(low, high)``: float64 arrays ``[v_lo, -w_hi]`` and ``[v_hi, w_hi]``."""
-        # TODO(student): return the limits
-        raise NotImplementedError("TODO(student): return the limits")
+        return self._low.copy(), self._high.copy()
 
     @property
     def setpoint(self) -> np.ndarray:
         """Current set-point ``[v, w]`` (float64 copy)."""
-        # TODO(student): return a copy of the set-point
-        raise NotImplementedError("TODO(student): return a copy of the set-point")
+        return self._target.copy()
 
     def reset(self) -> None:
         """Set-point back to ``[0, 0]`` (the press counter is kept)."""
-        # TODO(student): zero the set-point
-        raise NotImplementedError("TODO(student): zero the set-point")
+        self._target.fill(0)
 
     def handle(self, command: Command) -> bool:
         """Apply one key command; ``True`` if it was a drive command."""
-        # TODO(student): update the latched set-point
-        raise NotImplementedError("TODO(student): update the latched set-point")
+        changes = {Command.FASTER: (0, self.cfg.v_step), Command.SLOWER: (0, -self.cfg.v_step),
+                   Command.TURN_LEFT: (1, self.cfg.w_step), Command.TURN_RIGHT: (1, -self.cfg.w_step)}
+        if command == Command.STOP:
+            self.reset()
+        elif command in changes:
+            axis, delta = changes[command]
+            self._target[axis] = np.clip(self._target[axis] + delta, self._low[axis], self._high[axis])
+        else:
+            return False
+        self.presses += 1
+        return True
 
     def command(self) -> np.ndarray:
         """The desired body velocity ``[v, w]`` to send to the robot (float32, shape (2,))."""
-        # TODO(student): return the set-point as a float32 copy
-        raise NotImplementedError("TODO(student): return the set-point as a float32 copy")
+        return self._target.astype(np.float32)
