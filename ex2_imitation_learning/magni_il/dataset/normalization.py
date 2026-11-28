@@ -38,16 +38,15 @@ class BoundsNormalizer:
     """
 
     def __init__(self, low: Sequence[float], high: Sequence[float]) -> None:
-        # TODO(student): store the bounds
-        raise NotImplementedError("TODO(student): store the bounds")
+        self.low, self.high = torch.as_tensor(low, dtype=torch.float32), torch.as_tensor(high, dtype=torch.float32)
+        if self.low.ndim != 1 or self.low.shape != self.high.shape or not torch.all(self.high > self.low):
+            raise ValueError("invalid bounds")
 
     def normalize(self, x: torch.Tensor) -> torch.Tensor:
-        # TODO(student): map to [-1, 1]
-        raise NotImplementedError("TODO(student): map to [-1, 1]")
+        return 2 * (x - self.low.to(x)) / (self.high.to(x) - self.low.to(x)) - 1
 
     def denormalize(self, y: torch.Tensor) -> torch.Tensor:
-        # TODO(student): inverse map
-        raise NotImplementedError("TODO(student): inverse map")
+        return (y + 1) * (self.high.to(y) - self.low.to(y)) / 2 + self.low.to(y)
 
     def to_dict(self) -> dict[str, Any]:
         return {"type": "bounds", "low": self.low.tolist(), "high": self.high.tolist()}
@@ -61,16 +60,18 @@ class MeanStdNormalizer:
     """
 
     def __init__(self, mean: Sequence[float], std: Sequence[float], eps: float = 1e-6) -> None:
-        # TODO(student): store mean and floored std
-        raise NotImplementedError("TODO(student): store mean and floored std")
+        self.mean = torch.as_tensor(mean, dtype=torch.float32)
+        self.std = torch.as_tensor(std, dtype=torch.float32)
+        if self.mean.ndim != 1 or self.mean.shape != self.std.shape or eps <= 0:
+            raise ValueError("invalid mean/std")
+        self.eps = eps
+        self.std = self.std.clamp_min(eps)
 
     def normalize(self, x: torch.Tensor) -> torch.Tensor:
-        # TODO(student): standardise
-        raise NotImplementedError("TODO(student): standardise")
+        return (x - self.mean.to(x)) / self.std.to(x)
 
     def denormalize(self, y: torch.Tensor) -> torch.Tensor:
-        # TODO(student): inverse
-        raise NotImplementedError("TODO(student): inverse")
+        return y * self.std.to(y) + self.mean.to(y)
 
     def to_dict(self) -> dict[str, Any]:
         return {"type": "mean_std", "mean": self.mean.tolist(), "std": self.std.tolist(), "eps": self.eps}
@@ -102,17 +103,22 @@ class LidarPreprocessor:
 
     def __init__(self, raw_beams: int, min_range: float, max_range: float, mode: str = "linear",
                  beams: int | None = None) -> None:
-        # TODO(student): validate and store
-        raise NotImplementedError("TODO(student): validate and store")
+        if raw_beams < 1 or not 0 < min_range < max_range or mode not in ("linear", "inverse"):
+            raise ValueError("invalid LiDAR configuration")
+        if beams is not None and (beams < 1 or raw_beams % beams):
+            raise ValueError("output beams must divide raw beams")
+        self.raw_beams, self.min_range, self.max_range = raw_beams, min_range, max_range
+        self.mode, self.beams = mode, beams
 
     @property
     def num_outputs(self) -> int:
-        # TODO(student): output size
-        raise NotImplementedError("TODO(student): output size")
+        return self.beams or self.raw_beams
 
     def __call__(self, ranges: torch.Tensor) -> torch.Tensor:
-        # TODO(student): clean, pool, normalise
-        raise NotImplementedError("TODO(student): clean, pool, normalise")
+        r = ranges.float()
+        r = torch.where(torch.isfinite(r), r, self.max_range).clamp(self.min_range, self.max_range)
+        r = r.reshape(*r.shape[:-1], self.num_outputs, self.raw_beams // self.num_outputs).amin(-1)
+        return r / self.max_range if self.mode == "linear" else self.min_range / r
 
     def to_dict(self) -> dict[str, Any]:
         return {"raw_beams": self.raw_beams, "min_range": self.min_range, "max_range": self.max_range,
@@ -132,12 +138,20 @@ class ImagePreprocessor:
     """
 
     def __init__(self, height: int, width: int, normalization: str = "imagenet") -> None:
-        # TODO(student): store settings
-        raise NotImplementedError("TODO(student): store settings")
+        if normalization not in ("imagenet", "unit") or min(height, width) < 1:
+            raise ValueError("invalid image configuration")
+        self.height, self.width, self.normalization = height, width, normalization
 
     def __call__(self, image: torch.Tensor) -> torch.Tensor:
-        # TODO(student): scale, resize, normalise
-        raise NotImplementedError("TODO(student): scale, resize, normalise")
+        x = image.movedim(-1, -3).float() / 255 if image.dtype == torch.uint8 else image.float()
+        leading = x.shape[:-3]
+        if x.shape[-2:] != (self.height, self.width):
+            x = F.interpolate(x.reshape(-1, *x.shape[-3:]), size=(self.height, self.width),
+                              mode="bilinear", align_corners=False, antialias=True)
+            x = x.reshape(*leading, 3, self.height, self.width)
+        if self.normalization == "imagenet":
+            x = (x - x.new_tensor(IMAGENET_MEAN).view(3, 1, 1)) / x.new_tensor(IMAGENET_STD).view(3, 1, 1)
+        return x
 
     def to_dict(self) -> dict[str, Any]:
         return {"height": self.height, "width": self.width, "normalization": self.normalization}
@@ -154,8 +168,16 @@ def compute_stats(dataset, episodes: Sequence[int]) -> dict[str, dict[str, list[
     LeRobot's own ``meta/stats.json`` covers *all* episodes - using it for
     normalisation would leak validation data into training.
     """
-    # TODO(student): per-dimension statistics of the selected episodes
-    raise NotImplementedError("TODO(student): per-dimension statistics of the selected episodes")
+    table = dataset.hf_dataset.select_columns(["episode_index", *STAT_KEYS]).with_format("numpy")
+    mask = np.isin(np.asarray(table["episode_index"]).reshape(-1), list(episodes))
+    if not mask.any():
+        raise ValueError("no selected frames")
+    result = {}
+    for key in STAT_KEYS:
+        x = np.asarray(table[key], dtype=np.float64)[mask]
+        result[key] = {"mean": x.mean(0).tolist(), "std": x.std(0).tolist(),
+                       "min": x.min(0).tolist(), "max": x.max(0).tolist()}
+    return result
 
 
 class Preprocessor:
@@ -205,5 +227,16 @@ def build_preprocessor(cfg: DatasetConfig, env_cfg: EnvConfig,
 
     ``Preprocessor.config`` is ``cfg.to_dict()``.
     """
-    # TODO(student): assemble the preprocessor
-    raise NotImplementedError("TODO(student): assemble the preprocessor")
+    spec = ActionSpec.from_control(env_cfg.control)
+    normalizers = []
+    for mode, key in ((cfg.state_normalization, STATE_KEY), (cfg.action_normalization, ACTION_KEY)):
+        if mode == "bounds":
+            normalizers.append(BoundsNormalizer(spec.low, spec.high))
+        elif mode == "mean_std" and stats is not None:
+            normalizers.append(MeanStdNormalizer(stats[key]["mean"], stats[key]["std"]))
+        else:
+            raise ValueError("invalid normalization or missing training statistics")
+    return Preprocessor(ImagePreprocessor(*cfg.image_size, cfg.image_normalization),
+                        LidarPreprocessor(env_cfg.lidar.num_beams, env_cfg.lidar.min_range,
+                                          env_cfg.lidar.max_range, cfg.lidar_normalization, cfg.lidar_beams),
+                        *normalizers, config=cfg.to_dict())

@@ -46,9 +46,27 @@ class Augmenter:
         return float((torch.rand((), generator=self.generator) * 2.0 - 1.0) * scale)
 
     def image(self, x: torch.Tensor) -> torch.Tensor:
-        # TODO(student): shift + colour jitter
-        raise NotImplementedError("TODO(student): shift + colour jitter")
+        y = x.clone()
+        if not self.cfg.enabled:
+            return y
+        shift = self.cfg.image_shift
+        if shift:
+            offsets = torch.randint(0, 2 * shift + 1, (2,), generator=self.generator)
+            padded = F.pad(y.unsqueeze(0), (shift, shift, shift, shift), mode="replicate")[0]
+            top, left = offsets.tolist()
+            y = padded[:, top:top+x.shape[-2], left:left+x.shape[-1]]
+        y = y * (1 + self._u(self.cfg.brightness))
+        mean = y.mean(dim=(-3, -2, -1), keepdim=True)
+        y = mean + (y - mean) * (1 + self._u(self.cfg.contrast))
+        gray = (y * y.new_tensor([0.299, 0.587, 0.114]).view(3, 1, 1)).sum(-3, keepdim=True)
+        return (gray + (y - gray) * (1 + self._u(self.cfg.saturation))).clamp(0, 1)
 
     def lidar(self, r: torch.Tensor) -> torch.Tensor:
-        # TODO(student): range noise + dropouts
-        raise NotImplementedError("TODO(student): range noise + dropouts")
+        y = r.clone()
+        if self.cfg.enabled:
+            noise = torch.randn(r.shape, generator=self.generator).to(r)
+            y += noise * self.cfg.lidar_noise_std * self.max_range
+            dropout = torch.rand(r.shape, generator=self.generator).to(r.device) < self.cfg.lidar_dropout
+            y = torch.where(dropout, self.max_range, y)
+            y = y.clamp(self.min_range, self.max_range)
+        return y

@@ -76,16 +76,35 @@ class NavChunkDataset(Dataset):
         self.root, self.repo_id = Path(root), repo_id
         self.preprocessor, self.augmenter = preprocessor, augmenter
         self.chunk_size, self.fmt = int(chunk_size), fmt
-        # TODO(student): validate and open the LeRobotDataset with action chunks
-        raise NotImplementedError("TODO(student): validate and open the LeRobotDataset with action chunks")
+        if not episodes or self.chunk_size < 1 or fmt not in FORMATS:
+            raise ValueError("invalid episodes, chunk size or format")
+        from lerobot.datasets import LeRobotDatasetMetadata
+
+        fps = LeRobotDatasetMetadata(repo_id, root=self.root).fps
+        self.dataset = open_dataset(root, repo_id, episodes=list(episodes),
+                                    delta_timestamps={ACTION_KEY: [k / fps for k in range(self.chunk_size)]})
+        self.unit_image = ImagePreprocessor(preprocessor.image.height, preprocessor.image.width, "unit")
 
     def __len__(self) -> int:
-        # TODO(student): number of frames
-        raise NotImplementedError("TODO(student): number of frames")
+        return len(self.dataset)
 
     def __getitem__(self, i: int) -> dict[str, Any]:
-        # TODO(student): one preprocessed sample
-        raise NotImplementedError("TODO(student): one preprocessed sample")
+        row = self.dataset[i]
+        image, lidar = row[IMAGE_KEY], row[LIDAR_KEY]
+        image = self.unit_image(image)
+        lidar = torch.where(torch.isfinite(lidar), lidar, self.preprocessor.lidar.max_range)
+        lidar = lidar.clamp(self.preprocessor.lidar.min_range, self.preprocessor.lidar.max_range)
+        if self.augmenter is not None:
+            image, lidar = self.augmenter.image(image), self.augmenter.lidar(lidar)
+        result = {"task": row[TASK_KEY], "action_is_pad": row["action_is_pad"].bool(),
+                  "episode_index": int(row["episode_index"]), "frame_index": int(row["frame_index"])}
+        if self.fmt == "act":
+            result.update(image=self.preprocessor.image(image), lidar=self.preprocessor.lidar(lidar),
+                          state=self.preprocessor.state.normalize(row[STATE_KEY]),
+                          actions=self.preprocessor.action.normalize(row[ACTION_KEY]))
+        else:
+            result.update({IMAGE_KEY: image, LIDAR_KEY: lidar, STATE_KEY: row[STATE_KEY], ACTION_KEY: row[ACTION_KEY]})
+        return result
 
 
 def collate_batch(samples: list[dict[str, Any]]) -> dict[str, Any]:
@@ -94,8 +113,18 @@ def collate_batch(samples: list[dict[str, Any]]) -> dict[str, Any]:
     Every sample must have the same keys.  ``task`` becomes a ``list[str]``,
     ``episode_index`` / ``frame_index`` ``int64`` tensors of shape ``(B,)``.
     """
-    # TODO(student): stack a batch
-    raise NotImplementedError("TODO(student): stack a batch")
+    if not samples or any(s.keys() != samples[0].keys() for s in samples):
+        raise ValueError("empty or inconsistent samples")
+    result = {}
+    for key in samples[0]:
+        values = [s[key] for s in samples]
+        if isinstance(values[0], torch.Tensor):
+            result[key] = torch.stack(values)
+        elif isinstance(values[0], str):
+            result[key] = values
+        else:
+            result[key] = torch.tensor(values, dtype=torch.int64)
+    return result
 
 
 def make_dataloaders(root: str | Path, cfg: DatasetConfig, splits: dict[str, Sequence[int]], *, fmt: str = "act",
@@ -115,5 +144,28 @@ def make_dataloaders(root: str | Path, cfg: DatasetConfig, splits: dict[str, Seq
        no shuffling, or ``None`` if there are no validation episodes.  Both use
        ``cfg.batch_size``, ``cfg.num_workers``, ``cfg.chunk_size`` and :func:`collate_batch`.
     """
-    # TODO(student): filter episodes, fit the preprocessor, build the loaders
-    raise NotImplementedError("TODO(student): filter episodes, fit the preprocessor, build the loaders")
+    from .splits import check_no_leakage
+
+    table = load_episode_table(root, repo_id)
+    env_cfg = env_cfg or env_config_for_dataset(root)
+    check_no_leakage(splits, table, env_cfg.recordable_splits)
+    allowed = {e.episode_index for e in table if e.outcome in cfg.outcomes}
+    selected = {key: [i for i in splits[key] if i in allowed] for key in ("train", "val")}
+    if not selected["train"]:
+        raise ValueError("no training episodes")
+    stats = None
+    if "mean_std" in (cfg.action_normalization, cfg.state_normalization):
+        stats = compute_stats(open_dataset(root, repo_id), selected["train"])
+    pre = build_preprocessor(cfg, env_cfg, stats)
+    augmenter = Augmenter(cfg.augmentation, env_cfg.lidar.max_range, env_cfg.lidar.min_range, seed)
+    loaders = []
+    for key in ("train", "val"):
+        if not selected[key]:
+            loaders.append(None)
+            continue
+        dataset = NavChunkDataset(root, selected[key], pre, cfg.chunk_size,
+                                  augmenter=augmenter if key == "train" else None, fmt=fmt, repo_id=repo_id)
+        loaders.append(DataLoader(dataset, batch_size=cfg.batch_size, num_workers=cfg.num_workers,
+                                  shuffle=key == "train", generator=torch.Generator().manual_seed(seed),
+                                  collate_fn=collate_batch))
+    return loaders[0], loaders[1], pre

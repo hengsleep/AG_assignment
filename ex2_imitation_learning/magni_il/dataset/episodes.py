@@ -8,6 +8,7 @@ from typing import Any
 from ..data.schema import read_sidecar
 from ..paths import DEFAULT_REPO_ID
 
+# 数据集索引
 
 @dataclass(frozen=True)
 class EpisodeRecord:
@@ -51,8 +52,29 @@ def load_episode_table(root: str | Path, repo_id: str = DEFAULT_REPO_ID) -> list
     * the same episode appears more than once in the extra notes,
     * the episode length or its task differs between the two sources.
     """
-    # TODO(student): join LeRobot metadata and sidecar
-    raise NotImplementedError("TODO(student): join LeRobot metadata and sidecar")
+    from lerobot.datasets import LeRobotDatasetMetadata
+
+    try:
+        meta = LeRobotDatasetMetadata(repo_id, root=Path(root))
+        sidecar = read_sidecar(root)
+        indexed = {int(r["episode_index"]): r for r in sidecar}
+        if len(indexed) != len(sidecar):
+            raise EpisodeTableError("duplicate sidecar episode")
+        official = {int(r["episode_index"]): r for r in meta.episodes}
+        if indexed.keys() != official.keys():
+            raise EpisodeTableError("missing or extra sidecar episodes")
+        result = []
+        for index in sorted(indexed):
+            r, e = indexed[index], official[index]
+            if r["length"] != e["length"] or list(e["tasks"]) != [r["task"]]:
+                raise EpisodeTableError(f"episode {index}: length or task mismatch")
+            fields = {k: r[k] for k in EpisodeRecord.__dataclass_fields__ if k != "meta"}
+            result.append(EpisodeRecord(**fields, meta=r))
+        return result
+    except EpisodeTableError:
+        raise
+    except Exception as exc:
+        raise EpisodeTableError(str(exc)) from exc
 
 
 def env_config_for_dataset(root: str | Path, env_path: str | Path | None = None):

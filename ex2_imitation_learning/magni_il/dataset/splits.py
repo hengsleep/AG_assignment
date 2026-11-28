@@ -42,8 +42,20 @@ def split_by_layout(episodes: Sequence[EpisodeRecord], val_fraction: float, seed
     episode appears exactly once.  ``val_fraction`` must be in ``[0, 1)``
     (``ValueError`` otherwise).
     """
-    # TODO(student): stratified layout-level split
-    raise NotImplementedError("TODO(student): stratified layout-level split")
+    if not 0 <= val_fraction < 1:
+        raise ValueError("val_fraction must be in [0, 1)")
+    result = {"train": [], "val": []}
+    for i, split in enumerate(sorted({e.split for e in episodes})):
+        selected = [e for e in episodes if e.split == split]
+        layouts = sorted({e.layout_id for e in selected})
+        count = round(val_fraction * len(layouts))
+        if val_fraction > 0 and len(layouts) >= 2:
+            count = max(1, count)
+        count = min(count, max(0, len(layouts) - 1))
+        validation = set(np.random.default_rng([seed, i]).permutation(layouts)[:count])
+        for e in selected:
+            result["val" if e.layout_id in validation else "train"].append(e.episode_index)
+    return {key: sorted(values) for key, values in result.items()}
 
 
 def check_no_leakage(splits: dict[str, Sequence[int]], episodes: Sequence[EpisodeRecord],
@@ -57,8 +69,22 @@ def check_no_leakage(splits: dict[str, Sequence[int]], episodes: Sequence[Episod
     never be used).  Episodes of ``episodes`` that are in neither list are allowed
     (e.g. filtered failures).  The message names the first problem found.
     """
-    # TODO(student): verify the partition
-    raise NotImplementedError("TODO(student): verify the partition")
+    if set(splits) != {"train", "val"}:
+        raise LeakageError("expected train and val keys")
+    table = {e.episode_index: e for e in episodes}
+    seen = set()
+    layouts = {}
+    for part, indices in splits.items():
+        for index in indices:
+            if index not in table or index in seen:
+                raise LeakageError(f"unknown or repeated episode {index}")
+            seen.add(index)
+            e = table[index]
+            if e.split not in recordable_splits:
+                raise LeakageError(f"episode {index}: evaluation split")
+            if layouts.get(e.layout_id, part) != part:
+                raise LeakageError(f"shared layout {e.layout_id}")
+            layouts[e.layout_id] = part
 
 
 def save_splits(path: str | Path, splits: dict[str, Sequence[int]], meta: dict[str, Any] | None = None) -> None:
