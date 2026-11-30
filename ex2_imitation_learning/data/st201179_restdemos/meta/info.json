@@ -1,0 +1,121 @@
+{
+    "codebase_version": "v3.0",
+    "fps": 20,
+    "features": {
+        "observation.images.front": {
+            "dtype": "image",
+            "shape": [
+                96,
+                128,
+                3
+            ],
+            "names": [
+                "height",
+                "width",
+                "channels"
+            ]
+        },
+        "observation.lidar": {
+            "dtype": "float32",
+            "shape": [
+                27
+            ],
+            "names": [
+                "beam_000",
+                "beam_001",
+                "beam_002",
+                "beam_003",
+                "beam_004",
+                "beam_005",
+                "beam_006",
+                "beam_007",
+                "beam_008",
+                "beam_009",
+                "beam_010",
+                "beam_011",
+                "beam_012",
+                "beam_013",
+                "beam_014",
+                "beam_015",
+                "beam_016",
+                "beam_017",
+                "beam_018",
+                "beam_019",
+                "beam_020",
+                "beam_021",
+                "beam_022",
+                "beam_023",
+                "beam_024",
+                "beam_025",
+                "beam_026"
+            ]
+        },
+        "observation.state": {
+            "dtype": "float32",
+            "shape": [
+                2
+            ],
+            "names": [
+                "v",
+                "w"
+            ]
+        },
+        "action": {
+            "dtype": "float32",
+            "shape": [
+                2
+            ],
+            "names": [
+                "v",
+                "w"
+            ]
+        },
+        "timestamp": {
+            "dtype": "float32",
+            "shape": [
+                1
+            ],
+            "names": null
+        },
+        "frame_index": {
+            "dtype": "int64",
+            "shape": [
+                1
+            ],
+            "names": null
+        },
+        "episode_index": {
+            "dtype": "int64",
+            "shape": [
+                1
+            ],
+            "names": null
+        },
+        "index": {
+            "dtype": "int64",
+            "shape": [
+                1
+            ],
+            "names": null
+        },
+        "task_index": {
+            "dtype": "int64",
+            "shape": [
+                1
+            ],
+            "names": null
+        }
+    },
+    "total_episodes": 21,
+    "total_frames": 6459,
+    "total_tasks": 11,
+    "chunks_size": 1000,
+    "data_files_size_in_mb": 100,
+    "video_files_size_in_mb": 200,
+    "data_path": "data/chunk-{chunk_index:03d}/file-{file_index:03d}.parquet",
+    "video_path": null,
+    "robot_type": "magni",
+    "splits": {
+        "train": "0:21"
+    }
+}

@@ -122,8 +122,8 @@
             "names": null
         }
     },
-    "total_episodes": 269,
-    "total_frames": 44951,
+    "total_episodes": 299,
+    "total_frames": 56261,
     "total_tasks": 12,
     "chunks_size": 1000,
     "data_files_size_in_mb": 100,
@@ -132,6 +132,6 @@
     "video_path": "videos/{video_key}/chunk-{chunk_index:03d}/file-{file_index:03d}.mp4",
     "robot_type": "magni",
     "splits": {
-        "train": "0:269"
+        "train": "0:299"
     }
 }
