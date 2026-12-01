@@ -131,3 +131,55 @@ def plot_samples(images: np.ndarray, lidars: np.ndarray, angles: np.ndarray, tit
     fig.savefig(out, dpi=120)
     plt.close(fig)
     return Path(out)
+
+
+def plot_training_history(history: Sequence[dict[str, Any]], out: str | Path) -> Path:
+    """Training loss terms, validation L1 and closed-loop success over the optimiser steps."""
+    def series(key: str) -> tuple[list[int], list[float]]:
+        pts = [(h["step"], h[key]) for h in history if key in h and h[key] is not None]
+        return [p[0] for p in pts], [p[1] for p in pts]
+
+    fig, axes = plt.subplots(1, 3, figsize=(13, 3.6))
+    for key, style in (("l1", "-"), ("val_l1", "o-")):
+        x, y = series(key)
+        if x:
+            axes[0].plot(x, y, style, ms=3, label={"l1": "train L1 (posterior z)", "val_l1": "val L1 (z = 0)"}[key])
+    axes[0].set_title("action L1 (normalised)")
+    axes[0].legend(fontsize=8)
+    x, y = series("kl")
+    axes[1].plot(x, y)
+    axes[1].set_yscale("log")
+    axes[1].set_title("KL divergence")
+    for key, label in (("cl_success_rate", "success"), ("cl_collision_rate", "collision")):
+        x, y = series(key)
+        if x:
+            axes[2].plot(x, y, "o-", ms=4, label=label)
+    axes[2].set_ylim(-0.05, 1.05)
+    axes[2].set_title("closed-loop validation")
+    axes[2].legend(fontsize=8)
+    for ax in axes:
+        ax.set_xlabel("step")
+        ax.grid(alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(out, dpi=120)
+    plt.close(fig)
+    return Path(out)
+
+
+def plot_eval_trajectories(results: Sequence[Any], out: str | Path, cols: int = 4, max_plots: int = 16) -> Path:
+    """Driven paths of evaluation episodes recorded with ``record=True`` (one map each)."""
+    results = [r for r in results if getattr(r, "trajectory", None)][:max_plots]
+    rows = max(1, math.ceil(len(results) / cols))
+    fig, axes = plt.subplots(rows, cols, figsize=(3.2 * cols, 3.2 * rows), squeeze=False)
+    for ax, r in zip(axes.flat, results):
+        tr = r.trajectory
+        draw_scenario(ax, Scenario.from_dict(tr["scenario"]))
+        pose = np.asarray(tr["pose"])
+        ax.plot(pose[:, 0], pose[:, 1], lw=1.4, color=OUTCOME_COLORS.get(r.outcome, "k"))
+        ax.set_title(f"{r.scenario_id}: {r.outcome}", fontsize=8)
+    for ax in list(axes.flat)[len(results):]:
+        ax.axis("off")
+    fig.tight_layout()
+    fig.savefig(out, dpi=120)
+    plt.close(fig)
+    return Path(out)

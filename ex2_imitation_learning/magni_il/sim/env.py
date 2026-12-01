@@ -349,28 +349,3 @@ class MagniNavEnv:
     def close(self) -> None:
         if self.camera is not None:
             self.camera.close()
-
-    # ------------------------------------------------------- perturbations
-    def apply_heading_perturbation(self, delta_yaw: float, lateral: float = 0.0) -> bool:
-        """Rotate the robot in place by ``delta_yaw`` (and shift it sideways).
-
-        Used by the *recovery* evaluation.  Returns False (and leaves the state
-        untouched) if the perturbed pose would be in contact with an obstacle.
-        """
-        qpos, qvel = self.data.qpos.copy(), self.data.qvel.copy()
-        x, y, yaw = self.pose()
-        new_yaw = yaw + delta_yaw
-        self.data.qpos[0] = x - math.sin(yaw) * lateral
-        self.data.qpos[1] = y + math.cos(yaw) * lateral
-        self.data.qpos[3:7] = yaw_quat(new_yaw)
-        self.data.qvel[:] = 0.0
-        mujoco.mj_forward(self.model, self.data)
-        clear = float(self.scenario.clearance(self.data.qpos[0], self.data.qpos[1]))
-        if self.robot_obstacle_contact() or clear < self.cfg.robot.footprint_radius:
-            self.data.qpos[:], self.data.qvel[:] = qpos, qvel
-            mujoco.mj_forward(self.model, self.data)
-            return False
-        self.controller.reset()
-        self._last_pos = self.data.qpos[0:2].copy()
-        self._observe()
-        return True

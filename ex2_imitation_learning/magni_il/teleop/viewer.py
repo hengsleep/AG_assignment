@@ -9,7 +9,8 @@ session (your :class:`~magni_il.teleop.session.TeleopSession`, see
 Loop (main thread, once per control period):
 
 1. drain the key presses queued by the viewer thread and pass each mapped
-   :class:`~magni_il.teleop.keys.Command` to ``session.on_command``;
+   :class:`~magni_il.teleop.keys.Command` to ``session.on_command``; then let
+   every extra input device (``inputs``, e.g. a gamepad) send its commands;
 2. if the viewer itself reset the simulation (Backspace / *Reset* button),
    tell the session to restart the episode;
 3. ``session.tick()`` - one control step of simulated time;
@@ -22,7 +23,7 @@ from __future__ import annotations
 
 import queue
 import time
-from typing import Any
+from typing import Any, Sequence
 
 import mujoco
 import numpy as np
@@ -45,7 +46,7 @@ class TeleopViewer:
 
     def __init__(self, session: TeleopSessionProtocol, keymap: KeyMap | None = None, *,
                  realtime_factor: float = 1.0, camera: str = "chase", show_beams: bool = True,
-                 camera_preview: bool = True, preview_scale: float = 1.5) -> None:
+                 camera_preview: bool = True, preview_scale: float = 1.5, inputs: Sequence[Any] = ()) -> None:
         if not isinstance(session, TeleopSessionProtocol):
             raise TypeError("session must implement start/on_command/tick/status/close and have .env")
         self.session = session
@@ -57,6 +58,8 @@ class TeleopViewer:
         self.camera_preview = camera_preview
         self.preview_scale = float(preview_scale)
         self.overlay = SceneOverlay()
+        # extra input devices: poll(status_fn, send), take_notes(), help_lines(), close()
+        self.inputs = list(inputs)
         self._keys: "queue.SimpleQueue[int]" = queue.SimpleQueue()
         self._messages: list[tuple[float, str]] = []
         self._seen_messages = 0
@@ -75,6 +78,17 @@ class TeleopViewer:
             cmd = self.keymap.lookup(code)
             if cmd is not None:
                 self.session.on_command(cmd)
+
+    def _poll_inputs(self) -> None:
+        for device in self.inputs:
+            device.poll(self.session.status, self.session.on_command)
+            for note in device.take_notes():
+                self._note(note)
+
+    def _note(self, text: str) -> None:
+        print(f"[{self.tool_name}] {text}", flush=True)
+        self._messages.append((time.perf_counter(), text))
+        self._messages = self._messages[-4:]
 
     # drawing
     def _configure_camera(self, viewer: Any) -> None:
@@ -130,6 +144,8 @@ class TeleopViewer:
         info_r = (f"{status.scenario_id}\n{status.instruction}\n{status.time:5.1f} / {status.time_limit:.0f} s\n"
                   f"v {sp[0]:+.2f}  w {sp[1]:+.2f}\nv {ex[0]:+.2f}  w {ex[1]:+.2f}\n{status.episodes_saved}")
         keys = self.keymap.help_lines()
+        for device in self.inputs:
+            keys = keys + device.help_lines()
         texts = [
             (FONT, mujoco.mjtGridPos.mjGRID_TOPLEFT, top_left, ""),
             (FONT_SMALL, mujoco.mjtGridPos.mjGRID_TOPRIGHT, info_l, info_r),
@@ -175,6 +191,7 @@ class TeleopViewer:
                 next_tick = time.perf_counter()
                 while viewer.is_running():
                     self._drain_keys()
+                    self._poll_inputs()
                     if self.env.external_reset_detected():
                         self.session.on_command(Command.RESET_EPISODE)
                     self.session.tick()
@@ -194,11 +211,15 @@ class TeleopViewer:
                     elif delay < -0.25:  # fell behind (e.g. window dragged) -> resynchronise
                         next_tick = time.perf_counter()
         finally:
+            for device in self.inputs:
+                device.close()
             self.session.close()
             self._collect_messages(self.session.status())
 
     def banner(self) -> str:
         lines = [f"=== {self.tool_name}: keyboard controls (click the viewer window first) ==="]
         lines += [f"  {k:<10s} {v}" for k, v in self.keymap.help_lines()]
+        for device in self.inputs:
+            lines += [f"  {k:<20s} {v}" for k, v in device.help_lines()]
         lines.append("  Recording never starts automatically. Close the window to quit.")
         return "\n".join(lines)

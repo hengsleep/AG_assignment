@@ -2,7 +2,7 @@
 import importlib.util as _ilu
 import sys as _sys
 
-__version__ = "3.0.0"
+__version__ = "2.0.0"
 
 MIN_MUJOCO_VERSION = (3, 17, 0)
 
