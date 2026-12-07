@@ -1,13 +1,6 @@
 __pycache__/
 *.pyc
-<<<<<<< HEAD
 /runs/
 /results/
-=======
-/runs/
-/results/
-/data/
-/outputs/
->>>>>>> upstream/main
 /submission.zip
 *.egg-info/

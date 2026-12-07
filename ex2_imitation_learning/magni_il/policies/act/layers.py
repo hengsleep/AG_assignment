@@ -17,6 +17,27 @@ from torch import nn
 
 
 # your own modules for the backbone may go here
+class ConvBackbone(nn.Module):
+    """Lightweight strided ConvNet mapping ``(B, 3, H, W) -> (B, C, h, w)``."""
+
+    def __init__(self, channels: Sequence[int] = (32, 64, 128, 256)) -> None:
+        super().__init__()
+        layers: list[nn.Module] = []
+        in_ch = 3
+        for out_ch in channels:
+            layers.extend([
+                nn.Conv2d(in_ch, int(out_ch), kernel_size=3, stride=2, padding=1, bias=False),
+                nn.BatchNorm2d(int(out_ch)),
+                nn.GELU(),
+                nn.Conv2d(int(out_ch), int(out_ch), kernel_size=3, stride=1, padding=1, bias=False),
+                nn.BatchNorm2d(int(out_ch)),
+                nn.GELU(),
+            ])
+            in_ch = int(out_ch)
+        self.net = nn.Sequential(*layers)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.net(x)
 
 
 def build_image_backbone(options: Mapping[str, Any],
@@ -39,8 +60,31 @@ def build_image_backbone(options: Mapping[str, Any],
     * It is trained together with the rest of ACT, with learning rate
       ``act.train.lr_backbone``; you may freeze it.
     """
-    # TODO(student): build your image backbone
-    raise NotImplementedError("TODO(student): build your image backbone")
+    # build your image backbone
+    h_in, w_in = int(image_size[0]), int(image_size[1])
+    if h_in < 1 or w_in < 1:
+        raise ValueError("image_size must be positive")
+
+    allowed = {"channels"}
+    unknown = set(options) - allowed
+    if unknown:
+        raise ValueError(f"unknown backbone option(s): {sorted(unknown)}")
+
+    channels = tuple(int(c) for c in options.get("channels", (32, 64, 128, 256)))
+    if not channels or any(c < 1 for c in channels):
+        raise ValueError("backbone channels must be non-empty positive integers")
+
+    module = ConvBackbone(channels=channels)
+    with torch.no_grad():
+        was_training = module.training
+        module.eval()
+        dummy = torch.zeros(1, 3, h_in, w_in)
+        out = module(dummy)
+        module.train(was_training)
+
+    _, c_out, h_out, w_out = out.shape
+    return module, int(c_out), (int(h_out), int(w_out))
+
 
 
 def sinusoidal_1d(n: int, d: int) -> torch.Tensor:
