@@ -168,7 +168,7 @@ def compute_stats(dataset, episodes: Sequence[int]) -> dict[str, dict[str, list[
     LeRobot's own ``meta/stats.json`` covers *all* episodes - using it for
     normalisation would leak validation data into training.
     """
-    table = dataset.hf_dataset.select_columns(["episode_index", *STAT_KEYS]).with_format("numpy")
+    table = dataset.hf_dataset.select_columns(["episode_index", *STAT_KEYS]).with_format("numpy")[:]
     mask = np.isin(np.asarray(table["episode_index"]).reshape(-1), list(episodes))
     if not mask.any():
         raise ValueError("no selected frames")
