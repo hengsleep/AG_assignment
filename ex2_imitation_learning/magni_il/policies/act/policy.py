@@ -38,9 +38,22 @@ class ACTPolicy:
     def __init__(self, model: ACTModel, preprocessor: Preprocessor, action_low: Sequence[float],
                  action_high: Sequence[float], execution: ExecutionConfig | None = None,
                  device: str | torch.device = "cpu") -> None:
-        # TODO(student): store, model to device / eval, executor
-        raise NotImplementedError("TODO(student): store, model to device / eval, executor")
+        # store, model to device / eval, executor
+        self.model = model
+        self.preprocessor = preprocessor
+        self.execution = execution or ExecutionConfig()
+        self.device = torch.device(device)
+        self.action_low = np.asarray(action_low, dtype=np.float64)
+        self.action_high = np.asarray(action_high, dtype=np.float64)
 
+        self.model.to(self.device)
+        self.model.eval()
+        self.executor = ChunkExecutor(
+            self.model.chunk_size,
+            mode=self.execution.mode,
+            n_exec=self.execution.n_exec,
+            m=self.execution.m,
+        )
     @classmethod
     def from_checkpoint(cls, path: str | Path, *, execution: ExecutionConfig | None = None,
                         device: str | torch.device = "cpu") -> "ACTPolicy":
@@ -48,8 +61,16 @@ class ACTPolicy:
 
         ``execution=None`` uses the execution settings stored in the checkpoint.
         """
-        # TODO(student): load_act_checkpoint -> ACTPolicy
-        raise NotImplementedError("TODO(student): load_act_checkpoint -> ACTPolicy")
+        #load_act_checkpoint -> ACTPolicy
+        ckpt = load_act_checkpoint(path, device=device)
+        return cls(
+            model=ckpt.model,
+            preprocessor=ckpt.preprocessor,
+            action_low=ckpt.action_low,
+            action_high=ckpt.action_high,
+            execution=execution if execution is not None else ckpt.execution,
+            device=device,
+        )
 
     def preprocess(self, obs: PolicyObservation) -> dict[str, torch.Tensor]:
         """A batch of one, exactly as the ``"act"`` loader prepares a sample.
@@ -58,8 +79,16 @@ class ACTPolicy:
         ``lidar`` ``(1, n)`` from the ranges in metres, ``state`` ``(1, 2)`` the
         normalised measured velocity - all ``float32`` on ``self.device``.
         """
-        # TODO(student): the three preprocessing transforms
-        raise NotImplementedError("TODO(student): the three preprocessing transforms")
+        #the three preprocessing transforms
+        raw_image = obs.image_fn() if callable(obs.image_fn) else obs.image_fn
+        image = torch.as_tensor(raw_image, device=self.device).unsqueeze(0)
+        lidar = torch.as_tensor(obs.lidar, dtype=torch.float32, device=self.device).unsqueeze(0)
+        state = torch.as_tensor(obs.velocity, dtype=torch.float32, device=self.device).unsqueeze(0)
+        return {
+            "image": self.preprocessor.image(image).float(),
+            "lidar": self.preprocessor.lidar(lidar).float(),
+            "state": self.preprocessor.state.normalize(state).float(),
+        }
 
     @torch.no_grad()
     def predict_chunk(self, obs: PolicyObservation) -> np.ndarray:
@@ -69,17 +98,21 @@ class ACTPolicy:
         ``preprocessor.action.denormalize``, non-finite values become ``0`` (stop)
         and the result is clipped to ``[action_low, action_high]``.
         """
-        # TODO(student): preprocess, model, denormalise, sanitise
-        raise NotImplementedError("TODO(student): preprocess, model, denormalise, sanitise")
+        # preprocess, model, denormalise, sanitise
+        batch = self.preprocess(obs)
+        out = self.model(batch["image"], batch["lidar"], batch["state"])
+        actions = self.preprocessor.action.denormalize(out.actions).squeeze(0).detach().cpu().numpy()
+        actions = np.asarray(actions, dtype=np.float64)
+        actions = np.where(np.isfinite(actions), actions, 0.0)
+        return np.clip(actions, self.action_low, self.action_high)
 
     def reset(self) -> None:
         """New episode: reset the executor."""
-        # TODO(student): reset the executor
-        raise NotImplementedError("TODO(student): reset the executor")
-
+        # reset the executor
+        self.executor.reset()
     def act(self, obs: PolicyObservation) -> np.ndarray:
         """One control step: ``self.executor.step`` with a ``predict`` that calls
         :meth:`predict_chunk` on ``obs`` (so the camera image is only rendered when
         a prediction is needed); returns ``(2,)`` ``float64`` within the action limits."""
-        # TODO(student): executor step
-        raise NotImplementedError("TODO(student): executor step")
+        # executor step
+        return self.executor.step(lambda: self.predict_chunk(obs))
