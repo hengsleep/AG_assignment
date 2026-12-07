@@ -1,7 +1,7 @@
 # Preprocessing, splitting and loading -- YOURS to change (Task 2).
 dataset:
   image_size: [96, 128]          # (height, width) the policy sees
-  image_normalization: imagenet  # imagenet (pretrained CNNs) | unit (scale to [0, 1] only)
+  image_normalization: imagenet  # imagenet (ImageNet mean/std) | unit (scale to [0, 1] only)
   lidar_beams: null              # downsample to this many beams (min-pooling); null = keep all
   lidar_normalization: linear    # linear: r / max_range | inverse: min_range / r
   action_normalization: bounds   # bounds: robot limits -> [-1, 1] | mean_std: training statistics

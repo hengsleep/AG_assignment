@@ -57,11 +57,14 @@ def main() -> int:
     except Exception as exc:  # noqa: BLE001
         ok = False
         print(f"camera rendering FAILED: {type(exc).__name__}: {exc}\n"
-              "  headless Linux: install libosmesa6 and run with MUJOCO_GL=osmesa (see ASSIGNMENT.md)")
+              "  headless Linux: install libosmesa6 and run with MUJOCO_GL=osmesa (see README.md)")
     try:
         import lerobot
         from lerobot.datasets import LeRobotDataset
 
+        from magni_il.data.windows_fixes import apply_windows_fixes
+
+        apply_windows_fixes()
         print(f"lerobot {lerobot.__version__}")
         for use_videos in (False, True):
             with tempfile.TemporaryDirectory() as tmp:
@@ -83,6 +86,15 @@ def main() -> int:
         print(f"LeRobot dataset check FAILED: {type(exc).__name__}: {exc}\n"
               "  pip install -r requirements.txt; if only video storage fails, set use_videos: false "
               "in configs/teleop.yaml")
+    try:
+        import transformers
+
+        from lerobot.policies.smolvla import SmolVLAPolicy  # noqa: F401
+
+        print(f"SmolVLA support OK (transformers {transformers.__version__}); the model itself is downloaded "
+              f"from Hugging Face on first use")
+    except Exception as exc:  # noqa: BLE001
+        print(f"SmolVLA support missing (needed for Task 4 only): {exc}\n  pip install -r requirements.txt")
     try:
         import mujoco.viewer  # noqa: F401
 

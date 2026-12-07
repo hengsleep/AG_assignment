@@ -1,13 +1,8 @@
-"""Task 2 - training / validation / test splits without leakage.
-
-* **test**: the evaluation splits of ``configs/env.yaml`` (``test_id``,
-  ``test_multi``, ``recovery``, ``test_ood``). Their layouts come from seed
-  streams that are disjoint from the recordable ones, and nothing may ever be
-  recorded on them - so the test data never touches training at all.
-* **train / val**: both come from your recordings. Consecutive frames of one
-  episode are nearly identical and every start pose of one layout shows the
-  same obstacles and goals, so the split is made per **layout**
-  (``layout_id``), never per frame or per episode.
+"""Task 2 - training / validation splits without leakage.
+Both come from your recordings. Consecutive frames of one episode are nearly
+identical and every start pose of one layout shows the same obstacles and
+goals, so the split is made per **layout** (``layout_id``), never per frame or
+per episode.
 """
 from __future__ import annotations
 
@@ -22,7 +17,7 @@ from .episodes import EpisodeRecord
 
 
 class LeakageError(ValueError):
-    """Training and validation (or test) data share a layout, or an episode is misplaced."""
+    """Training and validation data share a layout, or an episode is misplaced."""
 
 
 def split_by_layout(episodes: Sequence[EpisodeRecord], val_fraction: float, seed: int = 0
@@ -65,8 +60,7 @@ def check_no_leakage(splits: dict[str, Sequence[int]], episodes: Sequence[Episod
     Conditions: ``splits`` has exactly the keys ``"train"`` and ``"val"``; every
     index refers to an episode of ``episodes`` and appears exactly once over both
     lists; no ``layout_id`` occurs in both; every episode in either list was
-    recorded on one of ``recordable_splits`` (data from evaluation splits must
-    never be used).  Episodes of ``episodes`` that are in neither list are allowed
+    recorded on one of ``recordable_splits``. Episodes of ``episodes`` that are in neither list are allowed
     (e.g. filtered failures).  The message names the first problem found.
     """
     if set(splits) != {"train", "val"}:
