@@ -23,6 +23,6 @@ DEFAULT_ACT_CONFIG: Path = CONFIG_DIR / "act.yaml"          # ACT model / traini
 DEFAULT_VLA_CONFIG: Path = CONFIG_DIR / "vla.yaml"          # SmolVLA inputs / fine-tuning (yours)
 
 DATA_DIR: Path = PROJECT_ROOT / "data"
-DEFAULT_DATASET_ROOT: Path = DATA_DIR / "st201179_final_recordings"
+DEFAULT_DATASET_ROOT: Path = DATA_DIR / "magni_demos"
 DEFAULT_REPO_ID: str = "local/magni_demos"
 OUTPUTS_DIR: Path = PROJECT_ROOT / "outputs"                # checkpoints and validation results

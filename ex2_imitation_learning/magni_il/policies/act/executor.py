@@ -24,6 +24,7 @@ per call of :meth:`ChunkExecutor.step`.
 from __future__ import annotations
 
 from typing import Callable
+from collections import deque
 
 import numpy as np
 
@@ -48,20 +49,59 @@ class ChunkExecutor:
 
     def __init__(self, chunk_size: int, mode: str = "temporal_ensemble", n_exec: int = 10,
                  m: float = 0.01) -> None:
-        # TODO(student): validate and store, then reset
-        raise NotImplementedError("TODO(student): validate and store, then reset")
+        #validate and store, then reset
+        self.chunk_size = int(chunk_size)
+        self.mode = mode
+        self.n_exec = int(n_exec)
+        self.m = float(m)
 
+        if self.chunk_size < 1 or self.mode not in MODES:
+            raise ValueError("invalid chunk_size or execution mode")
+        if self.mode == "receding" and not (1 <= self.n_exec <= self.chunk_size):
+            raise ValueError("n_exec must be in [1, chunk_size] for receding mode")
+        if self.mode == "temporal_ensemble" and self.m < 0.0:
+            raise ValueError("m must be >= 0 for temporal_ensemble mode")
+
+        self.reset()
     def reset(self) -> None:
         """Start a new episode: forget every stored prediction; ``t = 0``, ``queries = 0``."""
-        # TODO(student): clear the state
-        raise NotImplementedError("TODO(student): clear the state")
-
+        #clear the state
+        self._t = 0
+        self._queries = 0
+        self._current_chunk: np.ndarray | None = None
+        self._history: deque[tuple[int, np.ndarray]] = deque()
     @property
     def queries(self) -> int:
-        # TODO(student): number of predictions
-        raise NotImplementedError("TODO(student): number of predictions")
+        # number of predictions
+        return self._queries
+
+    def _query(self, predict: Callable[[], np.ndarray]) -> np.ndarray:
+        chunk = np.asarray(predict(), dtype=np.float64)
+        if chunk.ndim != 2 or chunk.shape[0] != self.chunk_size or chunk.shape[1] < 1:
+            raise ValueError(f"expected chunk of shape ({self.chunk_size}, A), got {chunk.shape}")
+        self._queries += 1
+        return chunk
 
     def step(self, predict: Callable[[], np.ndarray]) -> np.ndarray:
         """The action for the current step (then advance to the next step)."""
-        # TODO(student): predict when needed, select / ensemble, advance
-        raise NotImplementedError("TODO(student): predict when needed, select / ensemble, advance")
+        # predict when needed, select / ensemble, advance
+        t = self._t
+        if self.mode in ("open_loop", "receding"):
+            horizon = self.chunk_size if self.mode == "open_loop" else self.n_exec
+            offset = t % horizon
+            if offset == 0 or self._current_chunk is None:
+                self._current_chunk = self._query(predict)
+            action = self._current_chunk[offset].copy()
+        else:
+            chunk = self._query(predict)
+            while self._history and t - self._history[0][0] >= self.chunk_size:
+                self._history.popleft()
+            self._history.append((t, chunk))
+
+            preds = np.stack([c[t - s] for s, c in self._history], axis=0)  # (N, A)
+            weights = np.exp(-self.m * np.arange(len(self._history), dtype=np.float64))
+            weights /= weights.sum()
+            action = (weights[:, None] * preds).sum(axis=0)
+
+        self._t += 1
+        return np.asarray(action, dtype=np.float64)
