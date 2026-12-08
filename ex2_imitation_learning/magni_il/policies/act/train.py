@@ -49,22 +49,11 @@ def select_episodes(root: str | Path, splits: dict[str, Sequence[int]], episode_
     without a sidecar record are dropped.  ``ValueError`` if no training episode
     is left.
     """
-    # filter by recording split
-    sidecar_list = read_sidecar(root)
-    by_idx = {
-        int(rec.get("episode_index", i)): rec
-        for i, rec in enumerate(sidecar_list)
-    }
-    allowed = set(episode_splits)
-    selected = {
-        part: [
-            int(idx) for idx in splits.get(part, ())
-            if int(idx) in by_idx and by_idx[int(idx)].get("split") in allowed
-        ]
-        for part in ("train", "val")
-    }
+
+    allowed = {int(r["episode_index"]) for r in read_sidecar(root) if r.get("split") in episode_splits}
+    selected = {k: [int(i) for i in splits.get(k, []) if int(i) in allowed] for k in ("train", "val")}
     if not selected["train"]:
-        raise ValueError("no training episodes left after filtering by episode_splits")
+        raise ValueError("no training episodes for the requested recording splits")
     return selected
 
 def build_model(cfg: ACTModelConfig, preprocessor: Preprocessor, env_cfg: EnvConfig, chunk_size: int) -> ACTModel:
@@ -74,14 +63,10 @@ def build_model(cfg: ACTModelConfig, preprocessor: Preprocessor, env_cfg: EnvCon
     ``lidar_beams`` = ``preprocessor.lidar.num_outputs``; ``lidar_circular`` =
     ``env_cfg.lidar.fov_deg >= 360``.
     """
-    # derive the input sizes
-    return ACTModel(
-        cfg,
-        chunk_size=chunk_size,
-        image_size=(preprocessor.image.height, preprocessor.image.width),
-        lidar_beams=preprocessor.lidar.num_outputs,
-        lidar_circular=env_cfg.lidar.fov_deg >= 360,
-    )
+
+    return ACTModel(cfg, chunk_size=chunk_size, image_size=(preprocessor.image.height, preprocessor.image.width),
+                    lidar_beams=preprocessor.lidar.num_outputs, lidar_circular=env_cfg.lidar.fov_deg >= 360)
+
 
 def make_optimizer(model: ACTModel, cfg: ACTTrainConfig) -> torch.optim.AdamW:
     """``AdamW`` with two parameter groups, in this order:
@@ -92,25 +77,18 @@ def make_optimizer(model: ACTModel, cfg: ACTTrainConfig) -> torch.optim.AdamW:
     Both use ``weight_decay=cfg.weight_decay``.  Parameters with
     ``requires_grad=False`` are left out.
     """
-    # two parameter groups
-    backbone_ids = {id(p) for p in model.image_encoder.backbone.parameters()}
-    rest_params = [p for p in model.parameters() if p.requires_grad and id(p) not in backbone_ids]
-    backbone_params = [p for p in model.image_encoder.backbone.parameters() if p.requires_grad]
-    return torch.optim.AdamW(
-        [
-            {"params": rest_params, "lr": cfg.lr, "weight_decay": cfg.weight_decay},
-            {"params": backbone_params, "lr": cfg.lr_backbone, "weight_decay": cfg.weight_decay},
-        ]
-    )
+
+    backbone = [p for p in model.image_encoder.backbone.parameters() if p.requires_grad]
+    ids = {id(p) for p in backbone}
+    other = [p for p in model.parameters() if p.requires_grad and id(p) not in ids]
+    return torch.optim.AdamW([{"params": other, "lr": cfg.lr}, {"params": backbone, "lr": cfg.lr_backbone}], weight_decay=cfg.weight_decay)
 
 def lr_factor(step: int, cfg: ACTTrainConfig) -> float:
     """Learning-rate multiplier for optimiser step ``step`` (0-based): a linear warm-up
     ``min(1, (step + 1) / cfg.warmup_steps)``, then ``1``; always ``1`` if
     ``cfg.warmup_steps == 0``.  (Use it with ``torch.optim.lr_scheduler.LambdaLR``.)"""
-    # linear warm-up
-    if cfg.warmup_steps == 0:
-        return 1.0
-    return float(min(1.0, (step + 1) / cfg.warmup_steps))
+
+    return min(1., (step + 1) / cfg.warmup_steps) if cfg.warmup_steps else 1.
 
 def train_step(model: ACTModel, batch: dict[str, Any], optimizer: torch.optim.Optimizer, cfg: ACTTrainConfig,
                device: torch.device | str) -> dict[str, float]:
@@ -125,21 +103,15 @@ def train_step(model: ACTModel, batch: dict[str, Any], optimizer: torch.optim.Op
     Returns plain floats ``{"loss", "l1", "kl", "grad_norm"}`` (``grad_norm``:
     the total norm before clipping).
     """
-    # forward, loss, backward, clip, step
+
     model.train()
-    image = batch["image"].to(device)
-    lidar = batch["lidar"].to(device)
-    state = batch["state"].to(device)
-    actions = batch["actions"].to(device)
-    action_is_pad = batch["action_is_pad"].to(device)
-
-    out = model(image, lidar, state, actions=actions, action_is_pad=action_is_pad)
-    losses = act_loss(out, actions, action_is_pad, cfg.kl_weight)
-
-    optimizer.zero_grad()
+    b = {k: batch[k].to(device) for k in ("image", "lidar", "state", "actions", "action_is_pad")}
+    optimizer.zero_grad(set_to_none=True)
+    losses = act_loss(model(**b), b["actions"], b["action_is_pad"], cfg.kl_weight)
     losses["loss"].backward()
-    grad_norm = float(torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.grad_clip))
+    norm = torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.grad_clip)
     optimizer.step()
+    return {**{k: float(v.detach()) for k, v in losses.items()}, "grad_norm": float(norm)}
 
     return {
         "loss": float(losses["loss"].detach()),
@@ -159,10 +131,18 @@ def validate(model: ACTModel, loader, device: torch.device | str, max_batches: i
     ``max_batches`` batches (all if ``None``), every position weighted equally
     (not a mean of per-batch means).  The model is left in evaluation mode.
     """
-    # weighted mean over valid positions
+
     model.eval()
-    total_abs_err = 0.0
-    total_elements = 0
+    total, count = 0., 0
+    for i, batch in enumerate(loader):
+        if max_batches is not None and i >= max_batches:
+            break
+        b = {k: batch[k].to(device) for k in ("image", "lidar", "state", "actions", "action_is_pad")}
+        pred = model(b["image"], b["lidar"], b["state"]).actions
+        valid = ~b["action_is_pad"].bool()
+        total += float((pred[valid] - b["actions"][valid]).abs().sum())
+        count += int(valid.sum()) * pred.shape[-1]
+    return {"val_l1": total / count if count else 0.}
 
     for b_idx, batch in enumerate(loader):
         if max_batches is not None and b_idx >= max_batches:
@@ -222,145 +202,76 @@ def train_act(root: str | Path, out_dir: str | Path, act_cfg: ACTConfig, ds_cfg:
 
     Returns :class:`TrainResult`.
     """
-    #  the training loop
-    from ...actions import ActionSpec
-    from ...eval import validation_scenarios
-    from ...eval.runner import Evaluator
-    from .policy import ACTPolicy
 
-    root = Path(root)
-    out_dir = Path(out_dir)
+    root, out_dir = Path(root), Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-
-    tcfg = act_cfg.train
-    set_seed(tcfg.seed)
-    torch_device = resolve_device(device or tcfg.device)
+    cfg = act_cfg.train
+    set_seed(cfg.seed)
+    device = resolve_device(device or cfg.device)
     env_cfg = env_cfg or env_config_for_dataset(root)
-    raw_splits = splits if splits is not None else load_splits(root / "splits.json")
-    selected = select_episodes(root, raw_splits, tcfg.episode_splits)
-
-    train_loader, val_loader, pre = make_dataloaders(
-        root, ds_cfg, selected, fmt="act", env_cfg=env_cfg, seed=tcfg.seed, repo_id=repo_id
-    )
-    model = build_model(act_cfg.model, pre, env_cfg, ds_cfg.chunk_size).to(torch_device)
-    optimizer = make_optimizer(model, tcfg)
-    scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda=lambda s: lr_factor(s, tcfg))
-
-    best_path = out_dir / "best.pt"
-    last_path = out_dir / "last.pt"
-    history: list[dict[str, Any]] = []
-    latest_val: dict[str, float] = {}
-    best_score: tuple[float, ...] | None = None
-
-    spec = ActionSpec.from_control(env_cfg.control)
-    cl_scenarios = None
-    if val_loader is not None and selected["val"] and tcfg.closed_loop_every > 0:
-        all_val_scenarios = validation_scenarios(
-            root, selected["val"], splits=tcfg.episode_splits, env_cfg=env_cfg
-        )
-        cl_scenarios = all_val_scenarios[: tcfg.closed_loop_episodes]
-
-    def _meta(step: int) -> dict[str, Any]:
-        return {
-            "step": step,
-            **latest_val,
-            "root": str(root),
-            "train_episodes": list(selected["train"]),
-            "val_episodes": list(selected["val"]),
-            "act_config": act_cfg.to_dict(),
-            "dataset_config": ds_cfg.to_dict(),
-        }
-
-    train_iter = iter(train_loader)
-    acc = {"loss": 0.0, "l1": 0.0, "kl": 0.0, "grad_norm": 0.0}
-    acc_steps = 0
-
-    for step in range(1, tcfg.steps + 1):
+    splits = select_episodes(root, splits if splits is not None else load_splits(root / "splits.json"), cfg.episode_splits)
+    train_loader, val_loader, pre = make_dataloaders(root, ds_cfg, splits, fmt="act", env_cfg=env_cfg, seed=cfg.seed, repo_id=repo_id)
+    if len(train_loader) == 0:
+        raise ValueError("empty training loader")
+    model = build_model(act_cfg.model, pre, env_cfg, ds_cfg.chunk_size).to(device)
+    optimizer = make_optimizer(model, cfg)
+    scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda s: lr_factor(s, cfg))
+    history, pending, latest = [], [], {}
+    best_score = None
+    best, last = out_dir / "best.pt", out_dir / "last.pt"
+    iterator = iter(train_loader)
+    scenarios = []
+    if val_loader is not None and cfg.closed_loop_every > 0:
+        from ...eval import Evaluator, validation_scenarios
+        scenarios = validation_scenarios(root, splits["val"], splits=cfg.episode_splits, env_cfg=env_cfg)[:cfg.closed_loop_episodes]
+        if not scenarios:
+            raise ValueError("closed-loop validation requested but no scenarios available")
+    def save(path, step):
+        save_act_checkpoint(path, model, preprocessor=pre, execution=act_cfg.execution, env_cfg=env_cfg,
+                            metadata={"step": step, **latest, "root": str(root), "train_episodes": splits["train"],
+                                      "val_episodes": splits["val"], "act": act_cfg.to_dict(), "dataset": ds_cfg.to_dict(), "act_cfg": act_cfg.to_dict(), "ds_cfg": ds_cfg.to_dict()})
+    (out_dir / "config.json").write_text(json.dumps({"act": act_cfg.to_dict(), "dataset": ds_cfg.to_dict()}, indent=2), encoding="utf-8")
+    for step in range(1, cfg.steps + 1):
         try:
-            batch = next(train_iter)
+            batch = next(iterator)
         except StopIteration:
-            train_iter = iter(train_loader)
-            batch = next(train_iter)
-
-        metrics = train_step(model, batch, optimizer, tcfg, torch_device)
+            iterator = iter(train_loader)
+            batch = next(iterator)
+        pending.append(train_step(model, batch, optimizer, cfg, device))
         scheduler.step()
-
-        for k in acc:
-            acc[k] += metrics[k]
-        acc_steps += 1
-
-        if step % tcfg.log_every == 0:
-            entry = {
-                "step": step,
-                **{k: v / acc_steps for k, v in acc.items()},
-                "lr": float(optimizer.param_groups[0]["lr"]),
-            }
-            history.append(entry)
-            log(
-                f"step {step:6d}/{tcfg.steps} | loss {entry['loss']:.4f} "
-                f"(l1 {entry['l1']:.4f}, kl {entry['kl']:.4f}) | lr {entry['lr']:.2e}"
-            )
-            acc = {"loss": 0.0, "l1": 0.0, "kl": 0.0, "grad_norm": 0.0}
-            acc_steps = 0
-
-        if val_loader is not None and selected["val"]:
-            run_val = (step % tcfg.val_every == 0) or (step == tcfg.steps)
-            run_cl = (tcfg.closed_loop_every > 0) and (
-                    (step % tcfg.closed_loop_every == 0) or (step == tcfg.steps)
-            )
-            if run_val or run_cl:
-                val_metrics = validate(model, val_loader, torch_device, max_batches=tcfg.val_batches)
-                latest_val.update(val_metrics)
-                history.append({"step": step, **val_metrics})
-                log(f"step {step:6d}/{tcfg.steps} | val_l1 {val_metrics['val_l1']:.4f}")
-
-                if run_cl and cl_scenarios:
-                    policy = ACTPolicy(
-                        model, pre, spec.low, spec.high, execution=act_cfg.execution, device=torch_device
-                    )
-                    cl_res = Evaluator(env_cfg).evaluate(policy, cl_scenarios)
-                    n_cl = max(1, len(cl_res))
-                    cl_metrics = {
-                        "cl_success_rate": float(sum(r.success for r in cl_res) / n_cl),
-                        "cl_collision_rate": float(sum(r.collision for r in cl_res) / n_cl),
-                    }
-                    latest_val.update(cl_metrics)
-                    history.append({"step": step, **cl_metrics})
-                    log(
-                        f"step {step:6d}/{tcfg.steps} | cl_success {cl_metrics['cl_success_rate']:.2%} "
-                        f"| cl_collision {cl_metrics['cl_collision_rate']:.2%}"
-                    )
-                    score = (cl_metrics["cl_success_rate"], -val_metrics["val_l1"])
-                    if best_score is None or score > best_score:
-                        best_score = score
-                        save_act_checkpoint(
-                            best_path, model, preprocessor=pre, execution=act_cfg.execution,
-                            env_cfg=env_cfg, metadata=_meta(step)
-                        )
-                elif tcfg.closed_loop_every == 0 or not cl_scenarios:
-                    score = (-val_metrics["val_l1"],)
-                    if best_score is None or score > best_score:
-                        best_score = score
-                        save_act_checkpoint(
-                            best_path, model, preprocessor=pre, execution=act_cfg.execution,
-                            env_cfg=env_cfg, metadata=_meta(step)
-                        )
-                model.train()
-
-        if step % tcfg.checkpoint_every == 0 or step == tcfg.steps:
-            save_act_checkpoint(
-                last_path, model, preprocessor=pre, execution=act_cfg.execution,
-                env_cfg=env_cfg, metadata=_meta(step)
-            )
-
-    if not best_path.exists():
-        save_act_checkpoint(
-            best_path, model, preprocessor=pre, execution=act_cfg.execution,
-            env_cfg=env_cfg, metadata=_meta(tcfg.steps)
-        )
-
-    history_path = out_dir / "history.jsonl"
-    history_path.write_text("\n".join(json.dumps(item) for item in history) + ("\n" if history else ""),
-                            encoding="utf-8")
+        if step % cfg.log_every == 0 or step == cfg.steps:
+            entry = {"step": step, **{k: sum(x[k] for x in pending)/len(pending) for k in pending[0]}, "lr": optimizer.param_groups[0]["lr"]}
+            history.append(entry); pending.clear()
+            log(f"step {step}: loss={entry['loss']:.5f} l1={entry['l1']:.5f}")
+        do_cl = bool(scenarios) and (step % cfg.closed_loop_every == 0 or step == cfg.steps)
+        do_val = val_loader is not None and (step % cfg.val_every == 0 or step == cfg.steps or do_cl)
+        if do_val:
+            latest.update(validate(model, val_loader, device, cfg.val_batches))
+            history.append({"step": step, "val_l1": latest["val_l1"]})
+        if do_cl:
+            from .policy import ACTPolicy
+            from ...actions import ActionSpec
+            spec = ActionSpec.from_control(env_cfg.control)
+            policy = ACTPolicy(model, pre, spec.low, spec.high, act_cfg.execution, device)
+            evaluator = Evaluator(env_cfg)
+            try:
+                results = evaluator.evaluate(policy, scenarios)
+            finally:
+                evaluator.close()
+            latest.update(cl_success_rate=sum(r.success for r in results)/len(results),
+                          cl_collision_rate=sum(r.collision for r in results)/len(results))
+            history.append({"step": step, "cl_success_rate": latest["cl_success_rate"], "cl_collision_rate": latest["cl_collision_rate"]})
+        if do_cl or (do_val and not scenarios):
+            score = (latest["cl_success_rate"], -latest["val_l1"]) if scenarios else (-latest["val_l1"],)
+            if best_score is None or score > best_score:
+                best_score = score
+                save(best, step)
+        if step % cfg.checkpoint_every == 0 or step == cfg.steps:
+            save(last, step)
+        model.train()
+        (out_dir / "history.jsonl").write_text("".join(json.dumps(e) + "\n" for e in history), encoding="utf-8")
+    if val_loader is None:
+        save(best, cfg.steps)
+    return TrainResult(best, last, history)
 
     return TrainResult(best_checkpoint=best_path, last_checkpoint=last_path, history=history)

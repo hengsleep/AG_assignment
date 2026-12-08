@@ -34,19 +34,20 @@ def lidar_state(ranges: np.ndarray, lidar_cfg: LidarSensorConfig, size: int) -> 
     Returns a finite ``float32`` array of shape ``(size,)``; the same scan always
     gives the same values.
     """
-    #your LiDAR summary
-    if size <= 0:
-        return np.zeros((0,), dtype=np.float32)
 
-    clean = _clean_ranges(ranges, lidar_cfg)
-    n = clean.shape[0]
-    if n == 0:
-        return np.full((size,), float(lidar_cfg.max_range), dtype=np.float32)
-    if n == size:
-        return clean
-    if n > size:
-        sectors = np.array_split(clean, size)
-        return np.asarray([float(s.min()) for s in sectors], dtype=np.float32)
+    if not isinstance(size, (int, np.integer)) or not 1 <= size <= 30:
+        raise ValueError("LiDAR state size must be in [1, 30]")
+    r = np.asarray(ranges, dtype=np.float32)
+    if r.shape != (lidar_cfg.num_beams,):
+        raise ValueError("scan shape differs from sensor settings")
+    r = np.clip(np.where(np.isfinite(r), r, lidar_cfg.max_range), lidar_cfg.min_range, lidar_cfg.max_range)
+    # Angular sectors retain the nearest return, rather than averaging away obstacles.
+    boundaries = np.linspace(0, len(r), size + 1)
+    values = []
+    for a, b in zip(boundaries[:-1], boundaries[1:]):
+        lo, hi = int(np.floor(a)), min(len(r), max(int(np.ceil(b)), int(np.floor(a))+1))
+        values.append(float(r[lo:hi].min()) / lidar_cfg.max_range)
+    return np.asarray(values, dtype=np.float32)
 
     src_x = np.linspace(0.0, 1.0, n, dtype=np.float32)
     dst_x = np.linspace(0.0, 1.0, size, dtype=np.float32)
@@ -58,23 +59,36 @@ def lidar_image(ranges: np.ndarray, lidar_cfg: LidarSensorConfig, size: int) -> 
     ``ranges`` as for :func:`lidar_state`. Returns a ``uint8`` RGB image of shape
     ``(size, size, 3)``; the same scan always gives the same picture.
     """
-    #  your LiDAR image
-    img = np.full((size, size, 3), (28, 30, 36), dtype=np.uint8)
-    if size <= 0:
-        return img
 
-    clean = _clean_ranges(ranges, lidar_cfg)
-    angles = np.asarray(beam_angles(lidar_cfg), dtype=np.float32).reshape(-1)
-    max_r = max(float(lidar_cfg.max_range), 1e-6)
-
-    cx = (size - 1) / 2.0
-    cy = (size - 1) / 2.0
-    radius = max((size - 3) / 2.0, 1.0)
-
-    # Raycast free space (robot faces up: +x_fwd -> -row, +y_left -> -col)
-    steps = np.linspace(0.0, max_r, size, dtype=np.float32)[None, :]  # (1, S)
-    cos_a = np.cos(angles)[:, None]  # (N, 1)
-    sin_a = np.sin(angles)[:, None]  # (N, 1)
+    if not isinstance(size, (int, np.integer)) or size < 1:
+        raise ValueError("image size must be positive")
+    r = np.asarray(ranges, dtype=np.float32)
+    if r.shape != (lidar_cfg.num_beams,):
+        raise ValueError("scan shape differs from sensor settings")
+    r = np.clip(np.where(np.isfinite(r), r, lidar_cfg.max_range), lidar_cfg.min_range, lidar_cfg.max_range)
+    angles = beam_angles(lidar_cfg)
+    image = np.zeros((size, size, 3), dtype=np.uint8)
+    centre = (size-1)/2
+    radius = centre * .95
+    # Robot-centric view: forward is up, left is left. Grey rays mark observed free space.
+    for distance, angle in zip(r, angles):
+        length = float(distance) / lidar_cfg.max_range * radius
+        x = centre - np.sin(angle)*length
+        y = centre - np.cos(angle)*length
+        t = np.linspace(0, 1, max(2, int(np.ceil(length))+1))
+        xx = np.clip(np.rint(centre+(x-centre)*t).astype(int), 0, size-1)
+        yy = np.clip(np.rint(centre+(y-centre)*t).astype(int), 0, size-1)
+        image[yy, xx] = (55, 55, 55)
+    # Draw returns after rays so later rays cannot erase obstacles.
+    for distance, angle in zip(r, angles):
+        if distance >= lidar_cfg.max_range:
+            continue
+        x = int(round(centre - np.sin(angle)*distance/lidar_cfg.max_range*radius))
+        y = int(round(centre - np.cos(angle)*distance/lidar_cfg.max_range*radius))
+        image[max(0,y-1):min(size,y+2), max(0,x-1):min(size,x+2)] = (255, 100, 40)
+    c = int(round(centre))
+    image[max(0,c-1):min(size,c+2), max(0,c-1):min(size,c+2)] = (40, 200, 255)
+    return image
 
     free_mask = steps < clean[:, None]
     rows = np.rint(cy - (steps * cos_a / max_r) * radius).astype(np.int32)
@@ -117,19 +131,12 @@ def vla_observation(image: np.ndarray, lidar: np.ndarray, velocity: np.ndarray, 
     * ``STATE_KEY``: ``float32``, ``[v, w]`` followed (variant C only) by
       :func:`lidar_state` with ``inputs.lidar_state_size`` values - ``inputs.state_dim`` values in all.
     """
-    # assemble the dictionary
-    variant = inputs.variant.strip().upper()
-    obs: dict[str, np.ndarray] = {
-        IMAGE_KEY: np.asarray(image, dtype=np.uint8),
-    }
-    if variant == "B":
-        obs[LIDAR_IMAGE_KEY] = lidar_image(lidar, lidar_cfg, inputs.lidar_image_size)
 
-    vel = np.asarray(velocity, dtype=np.float32).reshape(-1)
-    if variant == "C":
-        extra = lidar_state(lidar, lidar_cfg, inputs.lidar_state_size)
-        obs[STATE_KEY] = np.concatenate([vel, extra], axis=0).astype(np.float32)
-    else:
-        obs[STATE_KEY] = vel.astype(np.float32)
-
-    return obs
+    inputs.validate()
+    state = np.asarray(velocity, dtype=np.float32).reshape(2)
+    if inputs.uses_lidar_state:
+        state = np.concatenate([state, lidar_state(lidar, lidar_cfg, inputs.lidar_state_size)])
+    result = {IMAGE_KEY: image, STATE_KEY: state}
+    if inputs.uses_lidar_image:
+        result[LIDAR_IMAGE_KEY] = lidar_image(lidar, lidar_cfg, inputs.lidar_image_size)
+    return result

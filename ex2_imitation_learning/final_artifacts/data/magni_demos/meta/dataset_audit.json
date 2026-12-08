@@ -1,0 +1,41 @@
+{
+  "episodes": 257,
+  "frames": 44429,
+  "validation": "257 episodes, 44429 frames: 0 error(s), 0 warning(s)",
+  "split_episodes": {
+    "train": 225,
+    "val": 32
+  },
+  "requirements": {
+    "train": {
+      "successful_episodes": 151,
+      "layouts": 61,
+      "required_episodes": 120,
+      "required_layouts": 60
+    },
+    "train_multi": {
+      "successful_episodes": 106,
+      "layouts": 42,
+      "required_episodes": 80,
+      "required_layouts": 40
+    }
+  },
+  "operators": {
+    "xheng": 60,
+    "st202817": 197
+  },
+  "new_complete_episodes": 42,
+  "previously_recovered_episodes": 102,
+  "duplicate_trajectories": 0,
+  "synthetic_episodes": 0,
+  "notes": "42 newly recorded human episodes fully finalized; merged with the previously verified 215 human episodes. Original files unchanged. Previous 102-episode recovery provenance retained separately.",
+  "pipeline_checks": [
+    "layout isolation and leakage rejection",
+    "training-only statistics match independent NumPy computation",
+    "act: real batching, deterministic validation, episode-end padding, preprocessing save/load",
+    "vla: real batching, deterministic validation, episode-end padding, preprocessing save/load",
+    "mean_std normalization loader runs using training-only statistics"
+  ],
+  "all_numeric_trajectory_hashes_match_sources": true,
+  "episode_and_layout_requirements_met": true
+}

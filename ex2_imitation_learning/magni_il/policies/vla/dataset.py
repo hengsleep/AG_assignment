@@ -8,6 +8,7 @@ inputs of the chosen variant. Your original recordings stay untouched.
 from __future__ import annotations
 
 import shutil
+import json
 from pathlib import Path
 from typing import Any, Callable
 
@@ -39,11 +40,15 @@ def vla_features(inputs: VLAInputsConfig, image_shape: tuple[int, int, int], use
     Images are stored as ``"video"`` if ``use_videos``, otherwise ``"image"``,
     with names ``["height", "width", "channels"]``.
     """
-    # feature dictionary
+
     inputs.validate()
-    variant = inputs.variant.strip().upper()
-    img_dtype = "video" if use_videos else "image"
-    img_names = ["height", "width", "channels"]
+    image_dtype = "video" if use_videos else "image"
+    features = {IMAGE_KEY: {"dtype": image_dtype, "shape": tuple(image_shape), "names": ["height", "width", "channels"]},
+                STATE_KEY: {"dtype": "float32", "shape": (inputs.state_dim,), "names": ["v", "w"] + [f"lidar_{i}" for i in range(inputs.state_dim-2)]},
+                ACTION_KEY: {"dtype": "float32", "shape": (2,), "names": ["v", "w"]}}
+    if inputs.uses_lidar_image:
+        features[LIDAR_IMAGE_KEY] = {"dtype": image_dtype, "shape": (inputs.lidar_image_size, inputs.lidar_image_size, 3), "names": ["height", "width", "channels"]}
+    return features
 
     features: dict[str, dict[str, Any]] = {
         IMAGE_KEY: {
@@ -107,76 +112,87 @@ def build_vla_dataset(src_root: str | Path, dst_root: str | Path, inputs: VLAInp
     Raises:
       FileExistsError if the destination directory already exists.
     """
-    #copy episode by episode
-    src_root = Path(src_root)
-    dst_root = Path(dst_root)
+
+    src_root, dst_root = Path(src_root), Path(dst_root)
     if dst_root.exists():
-        raise FileExistsError(f"destination dataset directory already exists: {dst_root}")
-
-    inputs.validate()
-    apply_windows_fixes()
-
+        raise FileExistsError(dst_root)
+    from lerobot.datasets import LeRobotDataset
+    source = open_dataset(src_root, src_repo_id)
     env_cfg = env_config_for_dataset(src_root)
-    src_ds = open_dataset(src_root, repo_id=src_repo_id)
-
-    img_feat = src_ds.features[IMAGE_KEY]
-    image_shape = tuple(int(x) for x in img_feat["shape"])
-    use_videos = img_feat.get("dtype") == "video"
-    fps = int(src_ds.fps)
-
-    features = vla_features(inputs, image_shape=image_shape, use_videos=use_videos)
-    dst_ds = LeRobotDataset.create(
-        repo_id=dst_repo_id,
-        fps=fps,
-        features=features,
-        root=dst_root,
-        robot_type=ROBOT_TYPE,
-        use_videos=use_videos,
-    )
-
-    episodes_meta = src_ds.meta.episodes
-    num_episodes = len(episodes_meta)
-    for ep_idx in range(num_episodes):
-        ep_info = episodes_meta[ep_idx]
-        from_idx = int(ep_info["dataset_from_index"])
-        to_idx = int(ep_info["dataset_to_index"])
-
-        for global_idx in range(from_idx, to_idx):
-            row = src_ds[global_idx]
-            img = _to_hwc_uint8(row[IMAGE_KEY])
-            lidar = np.asarray(row[LIDAR_KEY], dtype=np.float32).reshape(-1)
-            vel = np.asarray(row[STATE_KEY], dtype=np.float32).reshape(-1)
-            action = np.asarray(row[ACTION_KEY], dtype=np.float32).reshape(-1)
-            task = str(row[TASK_KEY])
-
-            obs = vla_observation(img, lidar, vel, inputs, env_cfg.lidar)
-            frame: dict[str, Any] = {
-                **obs,
-                ACTION_KEY: action,
-                TASK_KEY: task,
-            }
-            dst_ds.add_frame(frame)
-
-        dst_ds.save_episode()
-        log(f"converted episode {ep_idx + 1}/{num_episodes} ({to_idx - from_idx} frames)")
-
-    dst_ds.finalize()
-
-    src_sidecar = src_root / SIDECAR_FILE
-    if src_sidecar.is_file():
-        dst_sidecar = dst_root / SIDECAR_FILE
-        dst_sidecar.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src_sidecar, dst_sidecar)
-
-    src_splits = src_root / SPLITS_FILE
-    if src_splits.is_file():
-        shutil.copy2(src_splits, dst_root / SPLITS_FILE)
-
-    settings = VLASettings(
-        inputs=inputs,
-        sensors=env_cfg.sensor_settings(),
-        source_root=str(src_root),
-    )
-    write_settings(dst_root / SETTINGS_FILE, settings)
-
+    image_feature = source.meta.features[IMAGE_KEY]
+    use_videos = image_feature["dtype"] == "video"
+    features = vla_features(inputs, tuple(image_feature["shape"]), use_videos)
+    destination = LeRobotDataset.create(repo_id=dst_repo_id, root=dst_root, fps=source.meta.fps,
+                                       robot_type=ROBOT_TYPE, features=features, use_videos=use_videos)
+    def array(value):
+        return value.detach().cpu().numpy() if hasattr(value, "detach") else np.asarray(value)
+    current = None
+    try:
+        for index in range(len(source)):
+            row = source[index]
+            episode = int(row["episode_index"])
+            if episode != current:
+                if current is not None:
+                    destination.save_episode()
+                    log(f"saved episode {current}")
+                if episode != (0 if current is None else current+1):
+                    raise ValueError("source episodes must be contiguous and ordered from zero")
+                current = episode
+            image = array(row[IMAGE_KEY])
+            if image.shape[0] == 3 and image.dtype != np.uint8:
+                image = np.rint(np.clip(image.transpose(1,2,0),0,1)*255).astype(np.uint8)
+            frame = vla_observation(image, array(row[LIDAR_KEY]), array(row[STATE_KEY]), inputs, env_cfg.lidar)
+            frame[ACTION_KEY] = array(row[ACTION_KEY]).astype(np.float32)
+            frame[TASK_KEY] = row[TASK_KEY]
+            destination.add_frame(frame)
+        if current is not None:
+            destination.save_episode()
+    finally:
+        destination.finalize()
+    for relative in (SIDECAR_FILE, SPLITS_FILE):
+        src, dst = src_root / relative, dst_root / relative
+        if src.is_file():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dst)
+    # LeRobot normalizes from meta/stats.json even when episodes are filtered.
+    # Exclude held-out episodes from those aggregate statistics in this derived copy.
+    if (src_root / SPLITS_FILE).is_file():
+        _training_only_stats(dst_root, src_root)
+    write_settings(dst_root / SETTINGS_FILE, VLASettings(inputs, env_cfg.sensor_settings(), str(src_root)))
     return dst_root
+
+
+def _training_only_stats(dst_root: Path, src_root: Path) -> None:
+    import pyarrow.parquet as pq
+    from lerobot.datasets.compute_stats import aggregate_stats
+    from ...data.schema import read_sidecar
+    from ...dataset.splits import load_splits, check_no_leakage
+    from ...dataset.episodes import load_episode_table
+
+    splits = load_splits(src_root / SPLITS_FILE)
+    check_no_leakage(splits, load_episode_table(src_root), ("train", "train_multi"))
+    allowed = {int(r["episode_index"]) for r in read_sidecar(src_root)
+               if r.get("outcome") == "success" and r.get("split") in ("train", "train_multi")}
+    train = set(splits["train"]) & allowed
+    stats, included = [], []
+    for path in sorted((dst_root / "meta/episodes").rglob("*.parquet")):
+        for row in pq.read_table(path).to_pylist():
+            if int(row["episode_index"]) not in train:
+                continue
+            episode = {}
+            for key, value in row.items():
+                if key.startswith("stats/"):
+                    feature, stat = key[len("stats/"):].rsplit("/", 1)
+                    episode.setdefault(feature, {})[stat] = np.asarray(value)
+            if not episode:
+                raise ValueError("missing training-episode statistics")
+            stats.append(episode)
+            included.append(int(row["episode_index"]))
+    if not stats:
+        raise ValueError("no successful training episodes for VLA normalization")
+    merged = aggregate_stats(stats)
+    payload = {key: {stat: np.asarray(value).tolist() for stat, value in item.items()}
+               for key, item in merged.items()}
+    (dst_root / "meta/stats.json").write_text(json.dumps(payload), encoding="utf-8")
+    (dst_root / "meta/normalization_episodes.json").write_text(
+        json.dumps({"train_episodes": sorted(included), "validation_excluded": True}), encoding="utf-8")

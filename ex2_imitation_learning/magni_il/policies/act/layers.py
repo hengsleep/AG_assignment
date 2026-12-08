@@ -60,32 +60,21 @@ def build_image_backbone(options: Mapping[str, Any],
     * It is trained together with the rest of ACT, with learning rate
       ``act.train.lr_backbone``; you may freeze it.
     """
-    # build your image backbone
-    h_in, w_in = int(image_size[0]), int(image_size[1])
-    if h_in < 1 or w_in < 1:
-        raise ValueError("image_size must be positive")
 
-    allowed = {"channels"}
-    unknown = set(options) - allowed
-    if unknown:
-        raise ValueError(f"unknown backbone option(s): {sorted(unknown)}")
-
-    channels = tuple(int(c) for c in options.get("channels", (32, 64, 128, 256)))
-    if not channels or any(c < 1 for c in channels):
-        raise ValueError("backbone channels must be non-empty positive integers")
-
-    module = ConvBackbone(channels=channels)
-    with torch.no_grad():
-        was_training = module.training
-        module.eval()
-        dummy = torch.zeros(1, 3, h_in, w_in)
-        out = module(dummy)
-        module.train(was_training)
-
-    _, c_out, h_out, w_out = out.shape
-    return module, int(c_out), (int(h_out), int(w_out))
-
-
+    channels = tuple(int(c) for c in options.get("channels", (32, 64, 128, 128)))
+    if not channels or min(channels) < 1 or len(image_size) != 2 or min(image_size) < 1:
+        raise ValueError("invalid backbone channels or image dimensions")
+    modules = []
+    cin = 3
+    h, w = map(int, image_size)
+    for cout in channels:
+        modules.extend([nn.Conv2d(cin, cout, 3, stride=2, padding=1), nn.GroupNorm(1, cout), nn.GELU()])
+        cin = cout
+        h, w = (h + 1)//2, (w + 1)//2
+    backbone = nn.Sequential(*modules)
+    if options.get("freeze", False):
+        backbone.requires_grad_(False)
+    return backbone, cin, (h, w)
 
 def sinusoidal_1d(n: int, d: int) -> torch.Tensor:
     """``(n, d)`` sine/cosine position encoding; ``d`` must be even."""

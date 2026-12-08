@@ -1,0 +1,16 @@
+{
+  "source": "D:\\AR prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_single_extra",
+  "recovered_data_files": [
+    "data\\chunk-000\\file-000.parquet"
+  ],
+  "reconstructed_metadata_episodes": [
+    60,
+    61
+  ],
+  "episodes": 62,
+  "frames": 10019,
+  "source_video_sha256": {
+    "videos\\observation.images.front\\chunk-000\\file-000.mp4": "3bd3390b0f9c743182afbdd7c754a55c00846747a1345d9cd6f2493a7c7442cb"
+  },
+  "frame_values": "Original page bytes unchanged; all video frames decoded; episode lengths and frame timestamps verified."
+}
