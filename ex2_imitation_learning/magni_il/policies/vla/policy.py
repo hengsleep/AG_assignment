@@ -15,10 +15,11 @@ import numpy as np
 import torch
 
 from ...actions import ActionSpec
-from ...data.schema import STATE_KEY, TASK_KEY
+from ...data.schema import IMAGE_KEY, STATE_KEY, TASK_KEY
+from ..act.train import resolve_device
 from ..base import PolicyObservation
 from .features import vla_observation
-from .settings import VLASettings, find_settings
+from .settings import LIDAR_IMAGE_KEY, RENAME_MAP, VLASettings, find_settings
 
 
 class SmolVLAPolicyWrapper:

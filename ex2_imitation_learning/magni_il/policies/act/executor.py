@@ -24,6 +24,7 @@ per call of :meth:`ChunkExecutor.step`.
 from __future__ import annotations
 
 from typing import Callable
+from collections import deque
 
 import numpy as np
 
@@ -58,6 +59,14 @@ class ChunkExecutor:
         self.chunk_size, self.mode, self.n_exec, self.m = chunk_size, mode, n_exec, m
         self.reset()
 
+        if self.chunk_size < 1 or self.mode not in MODES:
+            raise ValueError("invalid chunk_size or execution mode")
+        if self.mode == "receding" and not (1 <= self.n_exec <= self.chunk_size):
+            raise ValueError("n_exec must be in [1, chunk_size] for receding mode")
+        if self.mode == "temporal_ensemble" and self.m < 0.0:
+            raise ValueError("m must be >= 0 for temporal_ensemble mode")
+
+        self.reset()
     def reset(self) -> None:
         """Start a new episode: forget every stored prediction; ``t = 0``, ``queries = 0``."""
 

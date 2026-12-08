@@ -56,7 +56,6 @@ def select_episodes(root: str | Path, splits: dict[str, Sequence[int]], episode_
         raise ValueError("no training episodes for the requested recording splits")
     return selected
 
-
 def build_model(cfg: ACTModelConfig, preprocessor: Preprocessor, env_cfg: EnvConfig, chunk_size: int) -> ACTModel:
     """An :class:`ACTModel` for the data the preprocessor produces.
 
@@ -84,14 +83,12 @@ def make_optimizer(model: ACTModel, cfg: ACTTrainConfig) -> torch.optim.AdamW:
     other = [p for p in model.parameters() if p.requires_grad and id(p) not in ids]
     return torch.optim.AdamW([{"params": other, "lr": cfg.lr}, {"params": backbone, "lr": cfg.lr_backbone}], weight_decay=cfg.weight_decay)
 
-
 def lr_factor(step: int, cfg: ACTTrainConfig) -> float:
     """Learning-rate multiplier for optimiser step ``step`` (0-based): a linear warm-up
     ``min(1, (step + 1) / cfg.warmup_steps)``, then ``1``; always ``1`` if
     ``cfg.warmup_steps == 0``.  (Use it with ``torch.optim.lr_scheduler.LambdaLR``.)"""
 
     return min(1., (step + 1) / cfg.warmup_steps) if cfg.warmup_steps else 1.
-
 
 def train_step(model: ACTModel, batch: dict[str, Any], optimizer: torch.optim.Optimizer, cfg: ACTTrainConfig,
                device: torch.device | str) -> dict[str, float]:
@@ -116,6 +113,12 @@ def train_step(model: ACTModel, batch: dict[str, Any], optimizer: torch.optim.Op
     optimizer.step()
     return {**{k: float(v.detach()) for k, v in losses.items()}, "grad_norm": float(norm)}
 
+    return {
+        "loss": float(losses["loss"].detach()),
+        "l1": float(losses["l1"].detach()),
+        "kl": float(losses["kl"].detach()),
+        "grad_norm": grad_norm,
+    }
 
 @torch.no_grad()
 def validate(model: ACTModel, loader, device: torch.device | str, max_batches: int | None = None
@@ -141,6 +144,22 @@ def validate(model: ACTModel, loader, device: torch.device | str, max_batches: i
         count += int(valid.sum()) * pred.shape[-1]
     return {"val_l1": total / count if count else 0.}
 
+    for b_idx, batch in enumerate(loader):
+        if max_batches is not None and b_idx >= max_batches:
+            break
+        image = batch["image"].to(device)
+        lidar = batch["lidar"].to(device)
+        state = batch["state"].to(device)
+        target = batch["actions"].to(device)
+        action_is_pad = batch["action_is_pad"].to(device).bool()
+
+        out = model(image, lidar, state)
+        valid = (~action_is_pad).unsqueeze(-1)
+        total_abs_err += float(((out.actions - target).abs() * valid).sum())
+        total_elements += int(valid.sum()) * target.shape[-1]
+
+    val_l1 = total_abs_err / max(1, total_elements)
+    return {"val_l1": float(val_l1)}
 
 def train_act(root: str | Path, out_dir: str | Path, act_cfg: ACTConfig, ds_cfg: DatasetConfig, *,
               splits: dict[str, Sequence[int]] | None = None, env_cfg: EnvConfig | None = None,
@@ -255,3 +274,4 @@ def train_act(root: str | Path, out_dir: str | Path, act_cfg: ACTConfig, ds_cfg:
         save(best, cfg.steps)
     return TrainResult(best, last, history)
 
+    return TrainResult(best_checkpoint=best_path, last_checkpoint=last_path, history=history)

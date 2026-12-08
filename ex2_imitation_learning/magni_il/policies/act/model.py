@@ -30,7 +30,7 @@ import torch
 from torch import nn
 
 from ...config import ACTModelConfig
-from .layers import build_image_backbone, conv1d_output_length, sinusoidal_2d
+from .layers import build_image_backbone, conv1d_output_length,sinusoidal_1d, sinusoidal_2d
 
 
 class ACTOutput(NamedTuple):
@@ -61,6 +61,8 @@ class LidarEncoder(nn.Module):
     def __init__(self, num_beams: int, d_model: int, channels: Sequence[int] = (32, 64, 128),
                  circular: bool = True) -> None:
         super().__init__()
+        if num_beams < 1 or not channels:
+            raise ValueError("num_beams must be >= 1 and channels must not be empty")
         self.num_tokens = conv1d_output_length(num_beams, len(channels))
 
         if num_beams < 1 or not channels:
@@ -100,7 +102,6 @@ class ImageEncoder(nn.Module):
     def forward(self, image: torch.Tensor) -> torch.Tensor:
 
         return self.projection(self.backbone(image)).flatten(2).transpose(1, 2) + self.position
-
 
 class ACTModel(nn.Module):
     """ACT for the Magni: image + LiDAR + measured velocity -> chunk of ``K`` actions.
@@ -209,13 +210,11 @@ class ACTModel(nn.Module):
         queries = self.queries.weight.unsqueeze(0).expand(B, -1, -1)
         return ACTOutput(self.action_head(self.decoder(queries, memory)), mu, log_var)
 
-
 def kl_divergence(mu: torch.Tensor, log_var: torch.Tensor) -> torch.Tensor:
     """``KL( N(mu, diag(exp(log_var))) || N(0, I) )`` summed over the latent
     dimensions and averaged over the batch (closed form); a scalar tensor."""
 
     return -.5 * (1 + log_var - mu.square() - log_var.exp()).sum(dim=-1).mean()
-
 
 def act_loss(out: ACTOutput, target: torch.Tensor, action_is_pad: torch.Tensor | None,
              kl_weight: float) -> dict[str, torch.Tensor]:
@@ -236,3 +235,4 @@ def act_loss(out: ACTOutput, target: torch.Tensor, action_is_pad: torch.Tensor |
     l1 = (out.actions[valid] - target[valid]).abs().sum() / (valid.sum() * target.shape[-1]).clamp_min(1)
     kl = out.actions.new_zeros(()) if out.mu is None or out.log_var is None else kl_divergence(out.mu, out.log_var)
     return {"l1": l1, "kl": kl, "loss": l1 + kl_weight * kl}
+

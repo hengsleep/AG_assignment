@@ -90,8 +90,8 @@ class NavChunkDataset(Dataset):
 
     def __getitem__(self, i: int) -> dict[str, Any]:
         row = self.dataset[i]
-        image, lidar = row[IMAGE_KEY], row[LIDAR_KEY]
-        image = self.unit_image(image)
+        image = self.unit_image(row[IMAGE_KEY])
+        lidar = row[LIDAR_KEY].float()
         lidar = torch.where(torch.isfinite(lidar), lidar, self.preprocessor.lidar.max_range)
         lidar = lidar.clamp(self.preprocessor.lidar.min_range, self.preprocessor.lidar.max_range)
         if self.augmenter is not None:
@@ -103,7 +103,8 @@ class NavChunkDataset(Dataset):
                           state=self.preprocessor.state.normalize(row[STATE_KEY]),
                           actions=self.preprocessor.action.normalize(row[ACTION_KEY]))
         else:
-            result.update({IMAGE_KEY: image, LIDAR_KEY: lidar, STATE_KEY: row[STATE_KEY], ACTION_KEY: row[ACTION_KEY]})
+            result.update({IMAGE_KEY: image, LIDAR_KEY: lidar,
+                           STATE_KEY: row[STATE_KEY].float(), ACTION_KEY: row[ACTION_KEY].float()})
         return result
 
 
@@ -166,6 +167,6 @@ def make_dataloaders(root: str | Path, cfg: DatasetConfig, splits: dict[str, Seq
         dataset = NavChunkDataset(root, selected[key], pre, cfg.chunk_size,
                                   augmenter=augmenter if key == "train" else None, fmt=fmt, repo_id=repo_id)
         loaders.append(DataLoader(dataset, batch_size=cfg.batch_size, num_workers=cfg.num_workers,
-                                  shuffle=key == "train", generator=torch.Generator().manual_seed(seed),
+                                  shuffle=key == "train",generator=torch.Generator().manual_seed(seed) if key == "train" else None,
                                   collate_fn=collate_batch))
     return loaders[0], loaders[1], pre

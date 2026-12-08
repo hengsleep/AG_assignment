@@ -17,6 +17,27 @@ from torch import nn
 
 
 # your own modules for the backbone may go here
+class ConvBackbone(nn.Module):
+    """Lightweight strided ConvNet mapping ``(B, 3, H, W) -> (B, C, h, w)``."""
+
+    def __init__(self, channels: Sequence[int] = (32, 64, 128, 256)) -> None:
+        super().__init__()
+        layers: list[nn.Module] = []
+        in_ch = 3
+        for out_ch in channels:
+            layers.extend([
+                nn.Conv2d(in_ch, int(out_ch), kernel_size=3, stride=2, padding=1, bias=False),
+                nn.BatchNorm2d(int(out_ch)),
+                nn.GELU(),
+                nn.Conv2d(int(out_ch), int(out_ch), kernel_size=3, stride=1, padding=1, bias=False),
+                nn.BatchNorm2d(int(out_ch)),
+                nn.GELU(),
+            ])
+            in_ch = int(out_ch)
+        self.net = nn.Sequential(*layers)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.net(x)
 
 
 def build_image_backbone(options: Mapping[str, Any],
@@ -54,7 +75,6 @@ def build_image_backbone(options: Mapping[str, Any],
     if options.get("freeze", False):
         backbone.requires_grad_(False)
     return backbone, cin, (h, w)
-
 
 def sinusoidal_1d(n: int, d: int) -> torch.Tensor:
     """``(n, d)`` sine/cosine position encoding; ``d`` must be even."""

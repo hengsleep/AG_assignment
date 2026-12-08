@@ -13,9 +13,12 @@ from pathlib import Path
 from typing import Any, Callable
 
 import numpy as np
+import torch
+from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
 from ...config import VLAInputsConfig
 from ...data.schema import ACTION_KEY, IMAGE_KEY, LIDAR_KEY, ROBOT_TYPE, SIDECAR_FILE, STATE_KEY, TASK_KEY
+from ...data.windows_fixes import apply_windows_fixes
 from ...dataset.episodes import env_config_for_dataset, open_dataset
 from ...paths import DEFAULT_REPO_ID
 from .features import vla_observation
@@ -47,6 +50,48 @@ def vla_features(inputs: VLAInputsConfig, image_shape: tuple[int, int, int], use
         features[LIDAR_IMAGE_KEY] = {"dtype": image_dtype, "shape": (inputs.lidar_image_size, inputs.lidar_image_size, 3), "names": ["height", "width", "channels"]}
     return features
 
+    features: dict[str, dict[str, Any]] = {
+        IMAGE_KEY: {
+            "dtype": img_dtype,
+            "shape": tuple(int(x) for x in image_shape),
+            "names": img_names,
+        },
+    }
+    if variant == "B":
+        s = int(inputs.lidar_image_size)
+        features[LIDAR_IMAGE_KEY] = {
+            "dtype": img_dtype,
+            "shape": (s, s, 3),
+            "names": img_names,
+        }
+
+    state_names = ["v", "w"] + [f"lidar_{i}" for i in range(max(0, inputs.state_dim - 2))]
+    features[STATE_KEY] = {
+        "dtype": "float32",
+        "shape": (int(inputs.state_dim),),
+        "names": state_names,
+    }
+    features[ACTION_KEY] = {
+        "dtype": "float32",
+        "shape": (2,),
+        "names": ["v", "w"],
+    }
+    return features
+
+
+def _to_hwc_uint8(img: Any) -> np.ndarray:
+    """Convert a LeRobot image sample (CHW float [0, 1] or HWC uint8) to HWC uint8."""
+    if isinstance(img, torch.Tensor):
+        arr = img.detach().cpu().numpy()
+    else:
+        arr = np.asarray(img)
+    if arr.ndim == 3 and arr.shape[0] in (1, 3) and arr.shape[-1] not in (1, 3):
+        arr = np.transpose(arr, (1, 2, 0))
+    if np.issubdtype(arr.dtype, np.floating):
+        arr = np.clip(np.rint(arr * 255.0), 0.0, 255.0).astype(np.uint8)
+    else:
+        arr = arr.astype(np.uint8)
+    return np.ascontiguousarray(arr)
 
 def build_vla_dataset(src_root: str | Path, dst_root: str | Path, inputs: VLAInputsConfig, *,
                       src_repo_id: str = DEFAULT_REPO_ID, dst_repo_id: str = "local/magni_vla",

@@ -19,6 +19,13 @@ from ...sim.lidar import beam_angles
 from .settings import LIDAR_IMAGE_KEY
 
 
+def _clean_ranges(ranges: np.ndarray, lidar_cfg: LidarSensorConfig) -> np.ndarray:
+    """Sanitize a 1D LiDAR scan to finite floats in ``[0, max_range]``."""
+    max_r = float(lidar_cfg.max_range)
+    arr = np.asarray(ranges, dtype=np.float32).reshape(-1)
+    arr = np.where(np.isfinite(arr), arr, max_r)
+    return np.clip(arr, 0.0, max_r).astype(np.float32)
+
 def lidar_state(ranges: np.ndarray, lidar_cfg: LidarSensorConfig, size: int) -> np.ndarray:
     """Your summary of one scan as ``size`` numbers (variant C).
 
@@ -42,6 +49,9 @@ def lidar_state(ranges: np.ndarray, lidar_cfg: LidarSensorConfig, size: int) -> 
         values.append(float(r[lo:hi].min()) / lidar_cfg.max_range)
     return np.asarray(values, dtype=np.float32)
 
+    src_x = np.linspace(0.0, 1.0, n, dtype=np.float32)
+    dst_x = np.linspace(0.0, 1.0, size, dtype=np.float32)
+    return np.interp(dst_x, src_x, clean).astype(np.float32)
 
 def lidar_image(ranges: np.ndarray, lidar_cfg: LidarSensorConfig, size: int) -> np.ndarray:
     """Your picture of one scan (variant B).
@@ -80,6 +90,37 @@ def lidar_image(ranges: np.ndarray, lidar_cfg: LidarSensorConfig, size: int) -> 
     image[max(0,c-1):min(size,c+2), max(0,c-1):min(size,c+2)] = (40, 200, 255)
     return image
 
+    free_mask = steps < clean[:, None]
+    rows = np.rint(cy - (steps * cos_a / max_r) * radius).astype(np.int32)
+    cols = np.rint(cx - (steps * sin_a / max_r) * radius).astype(np.int32)
+    in_bounds = free_mask & (rows >= 0) & (rows < size) & (cols >= 0) & (cols < size)
+    img[rows[in_bounds], cols[in_bounds]] = (215, 225, 220)
+
+    # Draw obstacle hits as 3x3 high-contrast red markers
+    hit_mask = clean < (max_r - 1e-3)
+    if np.any(hit_mask):
+        hit_r = clean[hit_mask]
+        hit_a = angles[hit_mask]
+        h_rows = np.rint(cy - (hit_r * np.cos(hit_a) / max_r) * radius).astype(np.int32)
+        h_cols = np.rint(cx - (hit_r * np.sin(hit_a) / max_r) * radius).astype(np.int32)
+        for dr in (-1, 0, 1):
+            for dc in (-1, 0, 1):
+                rr = h_rows + dr
+                cc = h_cols + dc
+                valid = (rr >= 0) & (rr < size) & (cc >= 0) & (cc < size)
+                img[rr[valid], cc[valid]] = (240, 45, 45)
+
+    # Draw robot center + forward heading indicator in blue
+    rc, cc = int(round(cy)), int(round(cx))
+    for dr in (-1, 0, 1):
+        for dc in (-1, 0, 1):
+            rr, ccc = rc + dr, cc + dc
+            if 0 <= rr < size and 0 <= ccc < size:
+                img[rr, ccc] = (40, 110, 255)
+    if rc - 2 >= 0:
+        img[rc - 2, cc] = (40, 110, 255)
+
+    return img
 
 def vla_observation(image: np.ndarray, lidar: np.ndarray, velocity: np.ndarray, inputs: VLAInputsConfig,
                     lidar_cfg: LidarSensorConfig) -> dict[str, np.ndarray]:
