@@ -39,6 +39,14 @@ class ACTOutput(NamedTuple):
     log_var: torch.Tensor | None  # (B, latent_dim) posterior log-variance, None at inference
 
 
+class _CircularConv1d(nn.Conv1d):
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # Modular indexing supports repeated wraparound for very small scans.
+        indices = torch.arange(-2, x.shape[-1] + 2, device=x.device) % x.shape[-1]
+        return torch.nn.functional.conv1d(x.index_select(-1, indices), self.weight,
+                                         self.bias, self.stride, 0, self.dilation, self.groups)
+
+
 class LidarEncoder(nn.Module):
     """Normalised LiDAR ``(B, N)`` -> tokens ``(B, L, d_model)``.
 
@@ -54,12 +62,21 @@ class LidarEncoder(nn.Module):
                  circular: bool = True) -> None:
         super().__init__()
         self.num_tokens = conv1d_output_length(num_beams, len(channels))
-        # TODO(student): conv stack and projection
-        raise NotImplementedError("TODO(student): conv stack and projection")
+
+        if num_beams < 1 or not channels:
+            raise ValueError("LiDAR needs positive beam and channel counts")
+        layers = []
+        cin = 1
+        for cout in channels:
+            layers.extend([(_CircularConv1d if circular else nn.Conv1d)(cin, cout, 5, stride=2, padding=2), nn.GELU()])
+            cin = cout
+        self.convs = nn.Sequential(*layers)
+        self.projection = nn.Conv1d(cin, d_model, 1)
+        self.position = nn.Parameter(torch.randn(1, self.num_tokens, d_model) * .02)
 
     def forward(self, lidar: torch.Tensor) -> torch.Tensor:
-        # TODO(student): (B, N) -> (B, L, d)
-        raise NotImplementedError("TODO(student): (B, N) -> (B, L, d)")
+
+        return self.projection(self.convs(lidar.unsqueeze(1))).transpose(1, 2) + self.position
 
 
 class ImageEncoder(nn.Module):
@@ -76,12 +93,13 @@ class ImageEncoder(nn.Module):
         super().__init__()
         self.backbone, channels, (h, w) = build_image_backbone(cfg.backbone, image_size)
         self.num_tokens = h * w
-        # TODO(student): projection and position encoding
-        raise NotImplementedError("TODO(student): projection and position encoding")
+
+        self.projection = nn.Conv2d(channels, cfg.d_model, 1)
+        self.register_buffer("position", sinusoidal_2d(h, w, cfg.d_model).unsqueeze(0))
 
     def forward(self, image: torch.Tensor) -> torch.Tensor:
-        # TODO(student): backbone, 1x1 conv, flatten, positions
-        raise NotImplementedError("TODO(student): backbone, 1x1 conv, flatten, positions")
+
+        return self.projection(self.backbone(image)).flatten(2).transpose(1, 2) + self.position
 
 
 class ACTModel(nn.Module):
@@ -108,8 +126,32 @@ class ACTModel(nn.Module):
     def __init__(self, cfg: ACTModelConfig, *, chunk_size: int, image_size: Sequence[int], lidar_beams: int,
                  lidar_circular: bool = True, state_dim: int = 2, action_dim: int = 2) -> None:
         super().__init__()
-        # TODO(student): store the arguments, build all sub-modules
-        raise NotImplementedError("TODO(student): store the arguments, build all sub-modules")
+
+        if chunk_size < 1:
+            raise ValueError("chunk_size must be positive")
+        self.cfg, self.chunk_size = cfg, int(chunk_size)
+        self.image_size, self.lidar_beams = tuple(image_size), int(lidar_beams)
+        self.lidar_circular, self.state_dim, self.action_dim = lidar_circular, state_dim, action_dim
+        d = cfg.d_model
+        self.image_encoder = ImageEncoder(cfg, self.image_size)
+        self.lidar_encoder = LidarEncoder(lidar_beams, d, cfg.lidar_channels, lidar_circular)
+        self.state_projection = nn.Linear(state_dim, d)
+        self.latent_projection = nn.Linear(cfg.latent_dim, d)
+        self.modality = nn.Embedding(4, d)
+        def encoder(n):
+            layer = nn.TransformerEncoderLayer(d, cfg.nhead, cfg.ff_dim, cfg.dropout, activation="gelu", batch_first=True)
+            return nn.TransformerEncoder(layer, n, enable_nested_tensor=False)
+        self.encoder = encoder(cfg.enc_layers)
+        self.posterior = encoder(cfg.cvae_layers)
+        self.decoder = nn.TransformerDecoder(nn.TransformerDecoderLayer(d, cfg.nhead, cfg.ff_dim, cfg.dropout,
+                                            activation="gelu", batch_first=True), cfg.dec_layers)
+        self.queries = nn.Embedding(chunk_size, d)
+        self.action_head = nn.Linear(d, action_dim)
+        self.posterior_state = nn.Linear(state_dim, d)
+        self.posterior_action = nn.Linear(action_dim, d)
+        self.cls = nn.Parameter(torch.randn(1, 1, d) * .02)
+        self.posterior_position = nn.Embedding(chunk_size + 2, d)
+        self.posterior_head = nn.Linear(d, 2 * cfg.latent_dim)
 
     def encode_posterior(self, state: torch.Tensor, actions: torch.Tensor,
                          action_is_pad: torch.Tensor | None = None) -> tuple[torch.Tensor, torch.Tensor]:
@@ -118,8 +160,15 @@ class ACTModel(nn.Module):
         Positions with ``action_is_pad`` ``True`` (``(B, K)`` bool, ``None`` = no
         padding) must not influence the result.
         """
-        # TODO(student): CLS + state + action tokens, masked encoder, CLS -> mu, log_var
-        raise NotImplementedError("TODO(student): CLS + state + action tokens, masked encoder, CLS -> mu, log_var")
+
+        B = state.shape[0]
+        pad = torch.zeros(actions.shape[:2], dtype=torch.bool, device=actions.device) if action_is_pad is None else action_is_pad.bool()
+        clean = actions.masked_fill(pad.unsqueeze(-1), 0)
+        tokens = torch.cat([self.cls.expand(B, -1, -1), self.posterior_state(state).unsqueeze(1), self.posterior_action(clean)], dim=1)
+        tokens = tokens + self.posterior_position.weight.unsqueeze(0)
+        mask = torch.cat([torch.zeros(B, 2, dtype=torch.bool, device=pad.device), pad], dim=1)
+        encoded = self.posterior(tokens, src_key_padding_mask=mask)[:, 0]
+        return self.posterior_head(encoded).chunk(2, dim=-1)
 
     def forward(self, image: torch.Tensor, lidar: torch.Tensor, state: torch.Tensor,
                 actions: torch.Tensor | None = None, action_is_pad: torch.Tensor | None = None) -> ACTOutput:
@@ -146,15 +195,26 @@ class ACTModel(nn.Module):
 
         Each sample's prediction must be independent of the other samples in the batch during evaluation.
         """
-        # TODO(student): latent, memory tokens, encoder, decoder, head
-        raise NotImplementedError("TODO(student): latent, memory tokens, encoder, decoder, head")
+
+        B = state.shape[0]
+        mu = log_var = None
+        if actions is None:
+            z = state.new_zeros(B, self.cfg.latent_dim)
+        else:
+            mu, log_var = self.encode_posterior(state, actions, action_is_pad)
+            z = mu + torch.exp(.5 * log_var) * torch.randn_like(mu) if self.training else mu
+        parts = [self.latent_projection(z).unsqueeze(1), self.state_projection(state).unsqueeze(1),
+                 self.lidar_encoder(lidar), self.image_encoder(image)]
+        memory = self.encoder(torch.cat([part + self.modality.weight[i] for i, part in enumerate(parts)], dim=1))
+        queries = self.queries.weight.unsqueeze(0).expand(B, -1, -1)
+        return ACTOutput(self.action_head(self.decoder(queries, memory)), mu, log_var)
 
 
 def kl_divergence(mu: torch.Tensor, log_var: torch.Tensor) -> torch.Tensor:
     """``KL( N(mu, diag(exp(log_var))) || N(0, I) )`` summed over the latent
     dimensions and averaged over the batch (closed form); a scalar tensor."""
-    # TODO(student): closed-form KL
-    raise NotImplementedError("TODO(student): closed-form KL")
+
+    return -.5 * (1 + log_var - mu.square() - log_var.exp()).sum(dim=-1).mean()
 
 
 def act_loss(out: ACTOutput, target: torch.Tensor, action_is_pad: torch.Tensor | None,
@@ -170,5 +230,9 @@ def act_loss(out: ACTOutput, target: torch.Tensor, action_is_pad: torch.Tensor |
       are ``None``);
     * ``"loss"``: ``l1 + kl_weight * kl``.
     """
-    # TODO(student): masked L1 + weighted KL
-    raise NotImplementedError("TODO(student): masked L1 + weighted KL")
+
+    valid = torch.ones(target.shape[:2], dtype=torch.bool, device=target.device) if action_is_pad is None else ~action_is_pad.bool()
+    # Select before subtraction: padded NaNs must not enter the loss or gradient.
+    l1 = (out.actions[valid] - target[valid]).abs().sum() / (valid.sum() * target.shape[-1]).clamp_min(1)
+    kl = out.actions.new_zeros(()) if out.mu is None or out.log_var is None else kl_divergence(out.mu, out.log_var)
+    return {"l1": l1, "kl": kl, "loss": l1 + kl_weight * kl}

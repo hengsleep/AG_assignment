@@ -38,8 +38,13 @@ class ACTPolicy:
     def __init__(self, model: ACTModel, preprocessor: Preprocessor, action_low: Sequence[float],
                  action_high: Sequence[float], execution: ExecutionConfig | None = None,
                  device: str | torch.device = "cpu") -> None:
-        # TODO(student): store, model to device / eval, executor
-        raise NotImplementedError("TODO(student): store, model to device / eval, executor")
+
+        self.model, self.preprocessor = model, preprocessor
+        self.device = torch.device(device)
+        self.model.to(self.device).eval()
+        self.execution = execution or ExecutionConfig()
+        self.action_low, self.action_high = np.asarray(action_low), np.asarray(action_high)
+        self.executor = ChunkExecutor(model.chunk_size, self.execution.mode, self.execution.n_exec, self.execution.m)
 
     @classmethod
     def from_checkpoint(cls, path: str | Path, *, execution: ExecutionConfig | None = None,
@@ -48,8 +53,9 @@ class ACTPolicy:
 
         ``execution=None`` uses the execution settings stored in the checkpoint.
         """
-        # TODO(student): load_act_checkpoint -> ACTPolicy
-        raise NotImplementedError("TODO(student): load_act_checkpoint -> ACTPolicy")
+
+        ckpt = load_act_checkpoint(path, device=device)
+        return cls(ckpt.model, ckpt.preprocessor, ckpt.action_low, ckpt.action_high, execution or ckpt.execution, device)
 
     def preprocess(self, obs: PolicyObservation) -> dict[str, torch.Tensor]:
         """A batch of one, exactly as the ``"act"`` loader prepares a sample.
@@ -58,8 +64,13 @@ class ACTPolicy:
         ``lidar`` ``(1, n)`` from the ranges in metres, ``state`` ``(1, 2)`` the
         normalised measured velocity - all ``float32`` on ``self.device``.
         """
-        # TODO(student): the three preprocessing transforms
-        raise NotImplementedError("TODO(student): the three preprocessing transforms")
+
+        if obs.image is None:
+            raise ValueError("ACT requires a camera image")
+        p = self.preprocessor
+        values = {"image": p.image(torch.as_tensor(obs.image)), "lidar": p.lidar(torch.as_tensor(obs.lidar)),
+                  "state": p.state.normalize(torch.as_tensor(obs.velocity))}
+        return {k: v.unsqueeze(0).to(device=self.device, dtype=torch.float32) for k, v in values.items()}
 
     @torch.no_grad()
     def predict_chunk(self, obs: PolicyObservation) -> np.ndarray:
@@ -69,17 +80,20 @@ class ACTPolicy:
         ``preprocessor.action.denormalize``, non-finite values become ``0`` (stop)
         and the result is clipped to ``[action_low, action_high]``.
         """
-        # TODO(student): preprocess, model, denormalise, sanitise
-        raise NotImplementedError("TODO(student): preprocess, model, denormalise, sanitise")
+
+        self.model.eval()
+        actions = self.model(**self.preprocess(obs)).actions[0]
+        chunk = self.preprocessor.action.denormalize(actions).cpu().numpy().astype(np.float64)
+        return np.clip(np.nan_to_num(chunk, nan=0., posinf=0., neginf=0.), self.action_low, self.action_high)
 
     def reset(self) -> None:
         """New episode: reset the executor."""
-        # TODO(student): reset the executor
-        raise NotImplementedError("TODO(student): reset the executor")
+
+        self.executor.reset()
 
     def act(self, obs: PolicyObservation) -> np.ndarray:
         """One control step: ``self.executor.step`` with a ``predict`` that calls
         :meth:`predict_chunk` on ``obs`` (so the camera image is only rendered when
         a prediction is needed); returns ``(2,)`` ``float64`` within the action limits."""
-        # TODO(student): executor step
-        raise NotImplementedError("TODO(student): executor step")
+
+        return self.executor.step(lambda: self.predict_chunk(obs))

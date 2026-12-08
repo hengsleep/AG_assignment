@@ -1,13 +1,16 @@
 __pycache__/
 *.pyc
-<<<<<<< HEAD
-/runs/
-/results/
-=======
+*.egg-info/
+
+/.idea/
+/.venv/
 /runs/
 /results/
 /data/
 /outputs/
->>>>>>> upstream/main
+/work/
+/Group18_Backup/
+/Group18_Final_Submission/
 /submission.zip
-*.egg-info/
+/SmolVLA_Weights.zip
+/ACT_Final_Results.zip

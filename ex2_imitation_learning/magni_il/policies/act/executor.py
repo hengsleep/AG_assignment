@@ -48,20 +48,51 @@ class ChunkExecutor:
 
     def __init__(self, chunk_size: int, mode: str = "temporal_ensemble", n_exec: int = 10,
                  m: float = 0.01) -> None:
-        # TODO(student): validate and store, then reset
-        raise NotImplementedError("TODO(student): validate and store, then reset")
+
+        if not isinstance(chunk_size, (int, np.integer)) or chunk_size < 1 or mode not in MODES:
+            raise ValueError("invalid chunk size or execution mode")
+        if mode == "receding" and (not isinstance(n_exec, (int, np.integer)) or not 1 <= n_exec <= chunk_size):
+            raise ValueError("n_exec must be in [1, K]")
+        if mode == "temporal_ensemble" and (not np.isfinite(m) or m < 0):
+            raise ValueError("m must be finite and nonnegative")
+        self.chunk_size, self.mode, self.n_exec, self.m = chunk_size, mode, n_exec, m
+        self.reset()
 
     def reset(self) -> None:
         """Start a new episode: forget every stored prediction; ``t = 0``, ``queries = 0``."""
-        # TODO(student): clear the state
-        raise NotImplementedError("TODO(student): clear the state")
+
+        self.t = 0
+        self._queries = 0
+        self._chunks = []
+        self._action_dim = None
 
     @property
     def queries(self) -> int:
-        # TODO(student): number of predictions
-        raise NotImplementedError("TODO(student): number of predictions")
+
+        return self._queries
 
     def step(self, predict: Callable[[], np.ndarray]) -> np.ndarray:
         """The action for the current step (then advance to the next step)."""
-        # TODO(student): predict when needed, select / ensemble, advance
-        raise NotImplementedError("TODO(student): predict when needed, select / ensemble, advance")
+
+        interval = self.chunk_size if self.mode == "open_loop" else self.n_exec
+        if self.mode == "temporal_ensemble" or self.t % interval == 0:
+            self._queries += 1
+            chunk = np.asarray(predict(), dtype=np.float64)
+            if chunk.ndim != 2 or chunk.shape[0] != self.chunk_size or chunk.shape[1] < 1:
+                raise ValueError("prediction must have shape (K, A)")
+            if self._action_dim is not None and chunk.shape[1] != self._action_dim:
+                raise ValueError("action dimension changed")
+            self._action_dim = chunk.shape[1]
+            if self.mode != "temporal_ensemble":
+                self._chunks.clear()
+            self._chunks.append((self.t, chunk.copy()))
+        self._chunks = [(s, c) for s, c in self._chunks if self.t < s + self.chunk_size]
+        if self.mode == "temporal_ensemble":
+            weights = np.exp(-self.m * np.arange(len(self._chunks)))
+            values = np.stack([c[self.t-s] for s, c in self._chunks])
+            action = np.sum(values * weights[:, None], axis=0) / weights.sum()
+        else:
+            s, c = self._chunks[-1]
+            action = c[self.t-s].copy()
+        self.t += 1
+        return action

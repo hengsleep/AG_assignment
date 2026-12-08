@@ -39,8 +39,21 @@ def build_image_backbone(options: Mapping[str, Any],
     * It is trained together with the rest of ACT, with learning rate
       ``act.train.lr_backbone``; you may freeze it.
     """
-    # TODO(student): build your image backbone
-    raise NotImplementedError("TODO(student): build your image backbone")
+
+    channels = tuple(int(c) for c in options.get("channels", (32, 64, 128, 128)))
+    if not channels or min(channels) < 1 or len(image_size) != 2 or min(image_size) < 1:
+        raise ValueError("invalid backbone channels or image dimensions")
+    modules = []
+    cin = 3
+    h, w = map(int, image_size)
+    for cout in channels:
+        modules.extend([nn.Conv2d(cin, cout, 3, stride=2, padding=1), nn.GroupNorm(1, cout), nn.GELU()])
+        cin = cout
+        h, w = (h + 1)//2, (w + 1)//2
+    backbone = nn.Sequential(*modules)
+    if options.get("freeze", False):
+        backbone.requires_grad_(False)
+    return backbone, cin, (h, w)
 
 
 def sinusoidal_1d(n: int, d: int) -> torch.Tensor:
