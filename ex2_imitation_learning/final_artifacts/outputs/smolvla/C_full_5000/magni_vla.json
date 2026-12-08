@@ -1,0 +1,27 @@
+{
+  "format": "magni_vla",
+  "version": 1,
+  "inputs": {
+    "variant": "C",
+    "lidar_state_size": 27,
+    "lidar_image_size": 256
+  },
+  "sensors": {
+    "lidar": {
+      "num_beams": 27,
+      "fov_deg": 270.0,
+      "max_range": 4.0
+    },
+    "camera": {
+      "width": 128,
+      "height": 96,
+      "fovy_deg": 90.0
+    }
+  },
+  "source_root": "data/magni_demos",
+  "rename_map": {
+    "observation.images.front": "observation.images.camera1",
+    "observation.images.lidar_bev": "observation.images.camera2"
+  },
+  "extra": {}
+}

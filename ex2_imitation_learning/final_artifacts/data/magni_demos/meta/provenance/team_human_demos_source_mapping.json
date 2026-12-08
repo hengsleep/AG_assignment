@@ -1,0 +1,680 @@
+[
+ {
+  "episode_index": 0,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 0,
+  "numeric_trajectory_sha256": "e61a4111fc8946dd37a314597edca6afa3097badc5a6a65dc3cd47423e109d1f"
+ },
+ {
+  "episode_index": 1,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 1,
+  "numeric_trajectory_sha256": "929513225aae48a55bfa0dd971c0885f258baca679b1ae48fc43e4d95a427381"
+ },
+ {
+  "episode_index": 2,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 2,
+  "numeric_trajectory_sha256": "beafb6b303692bdabf0d654bfa45cf9fa55724cfe28ce31fca8019b221fd6517"
+ },
+ {
+  "episode_index": 3,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 3,
+  "numeric_trajectory_sha256": "fca7d7de04e0b0457677febfd0b68c3e75aa60ecbe7e507a649f3bf13fc52863"
+ },
+ {
+  "episode_index": 4,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 4,
+  "numeric_trajectory_sha256": "496f08028a4b7e56869b8b99f49dda24b296fecbca1154d151d8b57bddd28d9e"
+ },
+ {
+  "episode_index": 5,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 5,
+  "numeric_trajectory_sha256": "6b792c7e6e04a0b5b7a3342100f2cbecbc1149910bfc5afc7aed2accc02bae97"
+ },
+ {
+  "episode_index": 6,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 6,
+  "numeric_trajectory_sha256": "6f19bdc953c68e0a237f646b6d8182ecede487f32ead6693689192b89c743dc2"
+ },
+ {
+  "episode_index": 7,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 7,
+  "numeric_trajectory_sha256": "4aca02baf2df843f519a6f06f8fa071d4ce6c19d5c1f4741ed20eb212398f9a1"
+ },
+ {
+  "episode_index": 8,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 8,
+  "numeric_trajectory_sha256": "ec2dbe0da1a2ffa3cc614914cea451bd6bbf39cb3f1f7c07df355e3ec52805f3"
+ },
+ {
+  "episode_index": 9,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 9,
+  "numeric_trajectory_sha256": "8c2b516291333b7d7a427c3a79fce85b562138cb6c0b137cd1b26314717fb495"
+ },
+ {
+  "episode_index": 10,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 10,
+  "numeric_trajectory_sha256": "7321f8b6809e06bbc85d565bdf2bdcb7044f750ac626027b04c4ad2d842b0ebf"
+ },
+ {
+  "episode_index": 11,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 11,
+  "numeric_trajectory_sha256": "f3cd7396fe0e8091b23209b988f147f721e8faef5f80c09e50dad805c0a41e57"
+ },
+ {
+  "episode_index": 12,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 12,
+  "numeric_trajectory_sha256": "b61fd311ec3d0f30f185b6c0eb607d5fe7b4b762f40e36fc3ea4e959fc0a470f"
+ },
+ {
+  "episode_index": 13,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 13,
+  "numeric_trajectory_sha256": "2d23b87fe9fdf2315599ca3a9cb854b70d4c29e419bce67eb94c30fed1de4ba5"
+ },
+ {
+  "episode_index": 14,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 14,
+  "numeric_trajectory_sha256": "0c925e49d81e4db3556929bbaa0696fd95bf5723142c85ef634a884882c44c4a"
+ },
+ {
+  "episode_index": 15,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 15,
+  "numeric_trajectory_sha256": "7bd8bb9b271df7fdd21b9a1092a34e62194dd163d9bf22769b407bc14c9ea642"
+ },
+ {
+  "episode_index": 16,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 16,
+  "numeric_trajectory_sha256": "352cca0e33c39de5f258c18cc2bd29a97d61bb5f29eb9d0fdf358e6f6ab7cd4e"
+ },
+ {
+  "episode_index": 17,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 17,
+  "numeric_trajectory_sha256": "b2f9391e2ac02f53370783173c231f17ce7e34276fdd69f0b50ab6fc4f564d38"
+ },
+ {
+  "episode_index": 18,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 18,
+  "numeric_trajectory_sha256": "f1bec85b710521d2e56dee184a0bac654a394cd9116d187e085f7ef35d5728db"
+ },
+ {
+  "episode_index": 19,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 19,
+  "numeric_trajectory_sha256": "ccfa1e15301bbf1130d0192e5e1e836e42dcf6d06f27f96b3b6b6be31053eced"
+ },
+ {
+  "episode_index": 20,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 20,
+  "numeric_trajectory_sha256": "008b4bf6eec0fd9f3e8403082c6d888f6dfe73c8810c145bd253f11b257e7b1a"
+ },
+ {
+  "episode_index": 21,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 21,
+  "numeric_trajectory_sha256": "cfd12006df42072eeb212e86a7f5c5613dc2a2f1078041182196e3312edc7d6a"
+ },
+ {
+  "episode_index": 22,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 22,
+  "numeric_trajectory_sha256": "c6036f7f16ad2a44e72fb1564f2d4cfd3a5a9ee7fe219ccbfd9f69b4b59c014f"
+ },
+ {
+  "episode_index": 23,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 23,
+  "numeric_trajectory_sha256": "3d4d85eb5800a8c27be780e4088564ad3cc9fe285a8741634bfdfa79f46d4b1e"
+ },
+ {
+  "episode_index": 24,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 24,
+  "numeric_trajectory_sha256": "cbad4c31ef091544a17ef8989a185d7e4eb21fb6bd76368a428dacc3417a59fd"
+ },
+ {
+  "episode_index": 25,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 25,
+  "numeric_trajectory_sha256": "4661a39aa70053727da52f8256e233c593d2f55e0b7ceded0655d2af5d0d979d"
+ },
+ {
+  "episode_index": 26,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 26,
+  "numeric_trajectory_sha256": "034c762bce48ef00c385618ba3aab54153f70888914da14fff83fb2d321310db"
+ },
+ {
+  "episode_index": 27,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 27,
+  "numeric_trajectory_sha256": "320351915f6c4ec9e4f40a9c091f8884d47b653945b735877b9a5ce5ffd5c486"
+ },
+ {
+  "episode_index": 28,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 28,
+  "numeric_trajectory_sha256": "0ef88ae8a1eea9e45091a84bd9a553396f6f37c7ad970efdf65f0a5d8eb006a6"
+ },
+ {
+  "episode_index": 29,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 29,
+  "numeric_trajectory_sha256": "6af5f885b1791f04a16c7ba1abbb1870d6c9c073e540eb389b5baa456321de7a"
+ },
+ {
+  "episode_index": 30,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 30,
+  "numeric_trajectory_sha256": "b02212d07b2491ab7ec1aee11be3a643f4edee2f1d9ba68a9cb9e3ed1cbae73a"
+ },
+ {
+  "episode_index": 31,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 31,
+  "numeric_trajectory_sha256": "c315b2122d0fff37b7e44479cdd1bfd714b80c6d50c3f8a860a15a9b17a0b70f"
+ },
+ {
+  "episode_index": 32,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 32,
+  "numeric_trajectory_sha256": "a4b3e6a9fedb2186041333561e7b528a7fec47fd4c203a79bd5350ddf60893ba"
+ },
+ {
+  "episode_index": 33,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 33,
+  "numeric_trajectory_sha256": "460762fd74e0b1252cc2094cd64a7d7340c718583c22378e5bbf4b3f764e9d1c"
+ },
+ {
+  "episode_index": 34,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 34,
+  "numeric_trajectory_sha256": "04393742cdc3c759450956ce5a278ce118030b328a23d41cdcaed671a26695ed"
+ },
+ {
+  "episode_index": 35,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 35,
+  "numeric_trajectory_sha256": "b41489e537f45e4da2a5959ffdeb4190220dfc172555a36d27b54e3b140f553a"
+ },
+ {
+  "episode_index": 36,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 36,
+  "numeric_trajectory_sha256": "f4540cfb4a7ab6744bd239cdc70e81d9afae0fd3854fa1f0f689186e6d914f60"
+ },
+ {
+  "episode_index": 37,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 37,
+  "numeric_trajectory_sha256": "1743de6adafc02d234fff1bf937894e1fb164dc0559a4bb4eaffb25427fec8c3"
+ },
+ {
+  "episode_index": 38,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 38,
+  "numeric_trajectory_sha256": "2c95604fc2ccb30949dbac519792829e677896914c702751d68bd232de92fd22"
+ },
+ {
+  "episode_index": 39,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 39,
+  "numeric_trajectory_sha256": "be307e2e848f6c850a759f4ee1a260adfbbca871c309f985f55d42f72d31a70c"
+ },
+ {
+  "episode_index": 40,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 40,
+  "numeric_trajectory_sha256": "9aee307709263194f4dbc2b82f817e40cb6182a52e3e5d0f40c43d26f865d571"
+ },
+ {
+  "episode_index": 41,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 41,
+  "numeric_trajectory_sha256": "f85070f2783a6cd07cc43115c39ee6e1ca6b2935c2dcdc3b45c2f62f6458b528"
+ },
+ {
+  "episode_index": 42,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 42,
+  "numeric_trajectory_sha256": "706a73192d3507cffa2637680822cc070b4d87ed3feb0a921b022d8685b5d52b"
+ },
+ {
+  "episode_index": 43,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 43,
+  "numeric_trajectory_sha256": "15b633ac5a81127465787e991765da63a76a39b9b434c674b0207e73811f5999"
+ },
+ {
+  "episode_index": 44,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 44,
+  "numeric_trajectory_sha256": "a4a374a57034fa1dc8b274a156a1770b0e367aa6cb2f79491b6732ae09efd686"
+ },
+ {
+  "episode_index": 45,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 45,
+  "numeric_trajectory_sha256": "80a1e78eb7ec90990f15da1f2866ddd4680d09a057db1e7058fb0c4751f07c77"
+ },
+ {
+  "episode_index": 46,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 46,
+  "numeric_trajectory_sha256": "96c47831fba58b0332946316cf429ee0e39e53188ecdef2d3ef5a699acb3e6c9"
+ },
+ {
+  "episode_index": 47,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 47,
+  "numeric_trajectory_sha256": "71b2e8f70c1587d1fd283e66c243623ce707805774dfc049d9571491b5df70b1"
+ },
+ {
+  "episode_index": 48,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 48,
+  "numeric_trajectory_sha256": "412bf15d13503eda957b962f3a17e43676209d0e79651d420e180dfb55aa0513"
+ },
+ {
+  "episode_index": 49,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 49,
+  "numeric_trajectory_sha256": "11721820d376aa1a3590796f0d6df755ffe1e2b9b0a601d5fdf09b50e91188b7"
+ },
+ {
+  "episode_index": 50,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 50,
+  "numeric_trajectory_sha256": "75030497731ceb9f1bf21249392872c432ea0cdea6345ab0f54c65f6c4111124"
+ },
+ {
+  "episode_index": 51,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 51,
+  "numeric_trajectory_sha256": "f54c2a1277ac12ba37a2137ee7af2f26e3013732e89419d6fb5e845d193d976b"
+ },
+ {
+  "episode_index": 52,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 52,
+  "numeric_trajectory_sha256": "1129c939f8b155b8965f2fe7c5c3802d22fdd70d08cd3e0bab1d28e69cb4bdac"
+ },
+ {
+  "episode_index": 53,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 53,
+  "numeric_trajectory_sha256": "751eca02a96df435b0ba9f1ee308079b44238a219237751de04e7efed5120948"
+ },
+ {
+  "episode_index": 54,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 54,
+  "numeric_trajectory_sha256": "ff5d44251168aa783778e13a0c36620feb7086b3943798131d16f3fc4d8aa12f"
+ },
+ {
+  "episode_index": 55,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 55,
+  "numeric_trajectory_sha256": "30b735e8a08a1d7e04fa710eb1f7c6b3c874472abcb53d505ea8aa1d7eeab8ea"
+ },
+ {
+  "episode_index": 56,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 56,
+  "numeric_trajectory_sha256": "19243e2b4e3f0a6598152f3328327020b83bef376f66315b13b4361addfd17c3"
+ },
+ {
+  "episode_index": 57,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 57,
+  "numeric_trajectory_sha256": "7cbded1a9b59789c8f440dfff73a07aae292c503db2ccc9da505b04a8879d4df"
+ },
+ {
+  "episode_index": 58,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\magni_demos",
+  "source_episode_index": 268,
+  "numeric_trajectory_sha256": "adf75a26612ab152364e4eb8309c8df634a48827f6cf917d2b5a37e8e6af48f8"
+ },
+ {
+  "episode_index": 59,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 0,
+  "numeric_trajectory_sha256": "1596a4d8421043c63cd4beb5efc095760787db4d5a212f2b6aaf36ebe6f63f65"
+ },
+ {
+  "episode_index": 60,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 1,
+  "numeric_trajectory_sha256": "6f268d355c6440e30cc3af11891ce858366acced595879d1bf2a4e82ecb1a884"
+ },
+ {
+  "episode_index": 61,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 2,
+  "numeric_trajectory_sha256": "3dc8f4793f369ee7202ebd3fb98e0e9d1b538e5e82db8834ee7fc7b3ebd34175"
+ },
+ {
+  "episode_index": 62,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 3,
+  "numeric_trajectory_sha256": "13f175e30ff7abb290b3830875947dd4e0db388ec55c51c54d0fe9441d2c12c4"
+ },
+ {
+  "episode_index": 63,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 4,
+  "numeric_trajectory_sha256": "2fdb0054032d4241825097eec8d7689836f92593547c5dde2576bc5676d8db11"
+ },
+ {
+  "episode_index": 64,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 5,
+  "numeric_trajectory_sha256": "e26e66d6dc0e4d1e307cfdf3467db1a7103cc27a391708e6cf9301c21e791673"
+ },
+ {
+  "episode_index": 65,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 6,
+  "numeric_trajectory_sha256": "51c317966e9717b42eb4c13c11fa70f5bf311e682d1d4bfc909d93d3046c22ca"
+ },
+ {
+  "episode_index": 66,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 7,
+  "numeric_trajectory_sha256": "59a413488e95d36f2f8f95911ba8561c6270401e1ae56b3e39cc85d3a8147c54"
+ },
+ {
+  "episode_index": 67,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 8,
+  "numeric_trajectory_sha256": "b03587f70729028230dc298e8f1b8867a66bc1f1af68ed27127ee76ede1d9159"
+ },
+ {
+  "episode_index": 68,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 9,
+  "numeric_trajectory_sha256": "0681016e3f178f7b6dba5e0bc413ca57ad2dc1be79000f80548e093cea8b50c5"
+ },
+ {
+  "episode_index": 69,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 10,
+  "numeric_trajectory_sha256": "cab8047c944f9806a2421ee4b7818272cf6cbab72e7e3b4032e6b37495ac1b93"
+ },
+ {
+  "episode_index": 70,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 11,
+  "numeric_trajectory_sha256": "479cb995a142160084c084c014a1f9a9205fc43acee0c2715dce1f3ed9956746"
+ },
+ {
+  "episode_index": 71,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 12,
+  "numeric_trajectory_sha256": "edfb308560f6228686602a500d468f5ba2f796767905f617326e50a6e2584624"
+ },
+ {
+  "episode_index": 72,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 13,
+  "numeric_trajectory_sha256": "047b7f692eb1f2eed84e05da2ae49aa49317b984ada3e2e2c20286af8fdbcde4"
+ },
+ {
+  "episode_index": 73,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 14,
+  "numeric_trajectory_sha256": "44a886a42a82315475048dbe99faff3c1813d5c5b4f8b20b3f442af9a5f7477a"
+ },
+ {
+  "episode_index": 74,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 15,
+  "numeric_trajectory_sha256": "c53d9511770c56c833cb7cee956b82fa0ecd6d081eab59613a5e469c56ca95e3"
+ },
+ {
+  "episode_index": 75,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 16,
+  "numeric_trajectory_sha256": "740573d831c2f5e8506ce50f5988005f8fb2cc11efd04c42f4de2d971676f3da"
+ },
+ {
+  "episode_index": 76,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 17,
+  "numeric_trajectory_sha256": "0fd22b10aa0defac7875f828bc995732b9bc19c73fdbc08064dbe11575bcc5b7"
+ },
+ {
+  "episode_index": 77,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 18,
+  "numeric_trajectory_sha256": "7446c0241e69ef91eb0ab77480f2dcf835165ef178a73fb0a57f42c2f25656d9"
+ },
+ {
+  "episode_index": 78,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 19,
+  "numeric_trajectory_sha256": "86c58f8039e15ebae54dd151e8975ffe04d9a1a177fd89cc160d6600e90b0e2b"
+ },
+ {
+  "episode_index": 79,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 20,
+  "numeric_trajectory_sha256": "2b8540714a014f52c443d9c78135b2afc51759465ee126c79ca98a84dc1d900f"
+ },
+ {
+  "episode_index": 80,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 21,
+  "numeric_trajectory_sha256": "8de308905464d0bf8f28b9e2c4edd7b31232f2960e28d6abe2646c89759efd5d"
+ },
+ {
+  "episode_index": 81,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 22,
+  "numeric_trajectory_sha256": "7dd94c581b4ae1ac53bd1183a0fdecce058b8d6b67cb458031e80520b55ad025"
+ },
+ {
+  "episode_index": 82,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 23,
+  "numeric_trajectory_sha256": "2cc5374974463df5f4f943d20f176ec0d3528eb5b55d5072edce843413ca100b"
+ },
+ {
+  "episode_index": 83,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 24,
+  "numeric_trajectory_sha256": "c46e88b6d920a5a1bf9ed21f9beacd92e8050daba689f4e2668808d6dd955562"
+ },
+ {
+  "episode_index": 84,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 25,
+  "numeric_trajectory_sha256": "2dd6f1d2567ccf7e5c68a76cc7e5a6d65bfb2955e7707a8b6f561d3e5653805c"
+ },
+ {
+  "episode_index": 85,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 26,
+  "numeric_trajectory_sha256": "3c03b17f7f2e3360cb19e057ee693bbfc67dfb66fefa514397c4b0fa08b2021d"
+ },
+ {
+  "episode_index": 86,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 27,
+  "numeric_trajectory_sha256": "e08630d5ceb650091665d1ad3f2a4151a62b4cce97ec87a67ca1d189fd12d404"
+ },
+ {
+  "episode_index": 87,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 28,
+  "numeric_trajectory_sha256": "d6005f7be7b9eb1c2985ebbc8efb196821703ab150045fafbd0bd6c35deaae33"
+ },
+ {
+  "episode_index": 88,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 29,
+  "numeric_trajectory_sha256": "7e28fe7160efc41b2b94aaf8087e530f475e75ecd8d1cb4c52a90f5001375d70"
+ },
+ {
+  "episode_index": 89,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 30,
+  "numeric_trajectory_sha256": "fb8d52512736c20c24c02af70a69b7c4bda8f2a49e2e479a2de02fd1d36f926f"
+ },
+ {
+  "episode_index": 90,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 31,
+  "numeric_trajectory_sha256": "907ae4ed1e11420936771c5170220fec5cd31efc23a518d265eb7595fbc86dea"
+ },
+ {
+  "episode_index": 91,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 32,
+  "numeric_trajectory_sha256": "962f75fa88a83e9ee3af03046a79a58e69b0ddad2e031fb411a31614e9824164"
+ },
+ {
+  "episode_index": 92,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 33,
+  "numeric_trajectory_sha256": "22887ec2913ddf7a020af1073eed65aed696e6aafe878a79be5f8773d6a3a40d"
+ },
+ {
+  "episode_index": 93,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 34,
+  "numeric_trajectory_sha256": "485ffec1cebbd47cf2fbbb3cdf9c3d704ea9a9a9401e93fa4e4ec7c5d787e721"
+ },
+ {
+  "episode_index": 94,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 35,
+  "numeric_trajectory_sha256": "109bc80533da5013b33b855c3db5af422625049d08d39c45fae7d138b23a7cd0"
+ },
+ {
+  "episode_index": 95,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 36,
+  "numeric_trajectory_sha256": "bb392cc1e23a8da1513c4a4ec65732131067e00ce0a3ce2f1ea512d67408f587"
+ },
+ {
+  "episode_index": 96,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 37,
+  "numeric_trajectory_sha256": "0075bbbfaad4b4271168a8084f5c882e94e1bd5e27b5a235cba5ac531cbae85e"
+ },
+ {
+  "episode_index": 97,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 38,
+  "numeric_trajectory_sha256": "15f11f1aca992845e4292b09039dfdeab7e4c8de14b1b44c014584570a76ece1"
+ },
+ {
+  "episode_index": 98,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 39,
+  "numeric_trajectory_sha256": "3356ce37422b59fbffc709a294b6ce39e80cefd43ebd7bec2f1c71df1302ea46"
+ },
+ {
+  "episode_index": 99,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 40,
+  "numeric_trajectory_sha256": "b345374c4c6e63a1deed68c6fa9c99d6b9784fc8ef1099c8da927bca494b5ac2"
+ },
+ {
+  "episode_index": 100,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 41,
+  "numeric_trajectory_sha256": "6c5f27991e007944fbbf28d116edd65af9d8d95674b2975db248064c348bdcd9"
+ },
+ {
+  "episode_index": 101,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 42,
+  "numeric_trajectory_sha256": "83675df8d2b0bc4a8fa19ff85e890429788d76656733450156baa9e406ac039f"
+ },
+ {
+  "episode_index": 102,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 43,
+  "numeric_trajectory_sha256": "124ce18756435fecf5ccb4bb1efb721c2bb9b222622e4359bca38783007ebfa7"
+ },
+ {
+  "episode_index": 103,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 44,
+  "numeric_trajectory_sha256": "6346de131db72bd1b97227b0de2e63393fef1a3fc17a54c51777f1d6b7885fa4"
+ },
+ {
+  "episode_index": 104,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 45,
+  "numeric_trajectory_sha256": "af3cf47e9e7ade9fc585c94ee472309cfa3febefe03159b44ff8da033dd7d25f"
+ },
+ {
+  "episode_index": 105,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 46,
+  "numeric_trajectory_sha256": "1982efc5ed5d9a608c6fdec87dcd24509930000b02139b985ff25c75d2dcb5e2"
+ },
+ {
+  "episode_index": 106,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 47,
+  "numeric_trajectory_sha256": "154eb4879b3d640170391e9e18c73052642a0a6c03d5eb6b2ad37113c6d93955"
+ },
+ {
+  "episode_index": 107,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 48,
+  "numeric_trajectory_sha256": "5f1e29e3dea79e198c272cbd4896f074f388f3424fbd4c14ddd95b71525e2ac8"
+ },
+ {
+  "episode_index": 108,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 49,
+  "numeric_trajectory_sha256": "6e1f36fb65441b426150cd6be6d74b5ee39845c7372b8aacf097d4135583e41d"
+ },
+ {
+  "episode_index": 109,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 50,
+  "numeric_trajectory_sha256": "9ca0734d0c20d3a440332153b135c53952980cb1384f52919885050f448894c3"
+ },
+ {
+  "episode_index": 110,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 51,
+  "numeric_trajectory_sha256": "6bd16056d48d11691f01e7b1b00a3d35ee7e3713c055d8042676714da72b152d"
+ },
+ {
+  "episode_index": 111,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\st202817_demos_53",
+  "source_episode_index": 52,
+  "numeric_trajectory_sha256": "9dfe385d30320bf66e676afedc645af3de46af93a7402686c8c9ed3a842430b2"
+ },
+ {
+  "episode_index": 112,
+  "source_root": "D:\\AR prj\\agentic robotic prj\\agentic-robotics-group-18\\ex2_imitation_learning\\data\\practice",
+  "source_episode_index": 0,
+  "numeric_trajectory_sha256": "5bd6cc7810da6fd312d15f0548d5a99eae4f26294ac310111ec4d09aca108805"
+ }
+]
