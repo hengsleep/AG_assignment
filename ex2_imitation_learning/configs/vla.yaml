@@ -1,4 +1,5 @@
 vla:
+  # Selected run: C_full_5000/checkpoints/005000/pretrained_model
   inputs:
     variant: C
     lidar_image_size: 256
@@ -7,7 +8,7 @@ vla:
     base_model: lerobot/smolvla_base
     steps: 5000
     batch_size: 4
-    n_action_steps: 25
+    n_action_steps: 5
     save_freq: 2500
     log_freq: 100
     num_workers: 0

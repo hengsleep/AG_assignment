@@ -579,6 +579,16 @@ python scripts/visualize_policy.py --checkpoint outputs/smolvla/C
 
 The results files of these runs (`eval_val_*.json`) are part of the submission.
 
+### Task 4 validation results
+
+All five selection runs used checkpoint 005000 and the same 61 validation scenarios from the 257-episode human demonstration dataset, including two extra start poses per layout. With ten actions per prediction, A succeeded in 25/61 episodes, B in 22/61 and C in 27/61. Variant C succeeded in 29/61 episodes at five actions and 23/61 at 25 actions. We selected C at five actions per prediction by validation success rate.
+
+A separate RTX 3060 Laptop GPU run of the selected checkpoint on the same ordered scenarios and instructions produced 32 successes, 29 collisions and zero timeouts (52.5% success, 95% interval 40.2–64.5%, SPL 0.393). Both evaluations are retained in [the C run directory](final_artifacts/outputs/smolvla/C_full_5000/). The local run used the full C weights, the archived human dataset as the run metadata's `source_root` (`final_artifacts/data/magni_demos`), and the following command from the exercise directory.
+
+```bash
+MUJOCO_GL=egl python scripts/eval_policy.py --checkpoint outputs/smolvla/C_full_5000 --device cuda --extra-variants 2 --n-action-steps 5 --out outputs/smolvla/C_full_5000/eval_val_C_n5_local.json
+```
+
 ### Compute and downloads
 
 * **Training needs a GPU.** LeRobot's documentation estimates about 4 hours for
