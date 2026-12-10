@@ -1,0 +1,11 @@
+{
+  "checkpoint": "final_artifacts/outputs/act/k20_full_20000/best.pt",
+  "output": "outputs/act/color_team_k20",
+  "device": "cpu",
+  "epochs": 3,
+  "windows": 4,
+  "validation_windows": 8,
+  "batch_size": 8,
+  "threads": 3,
+  "seed": 17
+}

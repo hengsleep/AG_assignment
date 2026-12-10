@@ -1,0 +1,4 @@
+Task4_SmolVLA_ABC_synthetic186/**/model.safetensors filter=lfs diff=lfs merge=lfs -text
+updated_results/**/*.pt filter=lfs diff=lfs merge=lfs -text
+task4_synthetic186/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
+task4_synthetic186/**/*.parquet filter=lfs diff=lfs merge=lfs -text

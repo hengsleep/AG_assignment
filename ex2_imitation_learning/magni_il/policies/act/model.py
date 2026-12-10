@@ -30,6 +30,7 @@ import torch
 from torch import nn
 
 from ...config import ACTModelConfig
+from .goals import GOAL_COLORS, emphasize_target
 from .layers import build_image_backbone, conv1d_output_length,sinusoidal_1d, sinusoidal_2d
 
 
@@ -136,6 +137,7 @@ class ACTModel(nn.Module):
         d = cfg.d_model
         self.image_encoder = ImageEncoder(cfg, self.image_size)
         self.lidar_encoder = LidarEncoder(lidar_beams, d, cfg.lidar_channels, lidar_circular)
+        self.goal_embedding = nn.Embedding(len(GOAL_COLORS), d) if cfg.goal_color_input else None
         self.state_projection = nn.Linear(state_dim, d)
         self.latent_projection = nn.Linear(cfg.latent_dim, d)
         self.modality = nn.Embedding(4, d)
@@ -172,7 +174,8 @@ class ACTModel(nn.Module):
         return self.posterior_head(encoded).chunk(2, dim=-1)
 
     def forward(self, image: torch.Tensor, lidar: torch.Tensor, state: torch.Tensor,
-                actions: torch.Tensor | None = None, action_is_pad: torch.Tensor | None = None) -> ACTOutput:
+                actions: torch.Tensor | None = None, action_is_pad: torch.Tensor | None = None,
+                goal_color: torch.Tensor | None = None) -> ACTOutput:
         """Predict a chunk.
 
         Inputs:
@@ -204,8 +207,14 @@ class ACTModel(nn.Module):
         else:
             mu, log_var = self.encode_posterior(state, actions, action_is_pad)
             z = mu + torch.exp(.5 * log_var) * torch.randn_like(mu) if self.training else mu
+        if self.goal_embedding is not None and goal_color is None:
+            raise ValueError("This checkpoint requires a target color")
+        if self.cfg.goal_image_normalization is not None:
+            image = emphasize_target(image, goal_color, self.cfg.goal_image_normalization)
         parts = [self.latent_projection(z).unsqueeze(1), self.state_projection(state).unsqueeze(1),
                  self.lidar_encoder(lidar), self.image_encoder(image)]
+        if self.goal_embedding is not None:
+            parts[1] = parts[1] + self.goal_embedding(goal_color).unsqueeze(1)
         memory = self.encoder(torch.cat([part + self.modality.weight[i] for i, part in enumerate(parts)], dim=1))
         queries = self.queries.weight.unsqueeze(0).expand(B, -1, -1)
         return ACTOutput(self.action_head(self.decoder(queries, memory)), mu, log_var)

@@ -1,0 +1,73 @@
+{
+  "act": {
+    "model": {
+      "backbone": {},
+      "lidar_channels": [
+        32,
+        64,
+        128
+      ],
+      "d_model": 256,
+      "nhead": 8,
+      "enc_layers": 4,
+      "dec_layers": 1,
+      "cvae_layers": 4,
+      "ff_dim": 1024,
+      "latent_dim": 32,
+      "dropout": 0.1
+    },
+    "train": {
+      "steps": 20000,
+      "lr": 0.0001,
+      "lr_backbone": 0.0001,
+      "weight_decay": 0.0001,
+      "warmup_steps": 500,
+      "grad_clip": 10.0,
+      "kl_weight": 10.0,
+      "episode_splits": [
+        "train"
+      ],
+      "log_every": 100,
+      "val_every": 1000,
+      "val_batches": null,
+      "closed_loop_every": 5000,
+      "closed_loop_episodes": 10,
+      "checkpoint_every": 1000,
+      "seed": 0,
+      "device": "auto"
+    },
+    "execution": {
+      "mode": "temporal_ensemble",
+      "n_exec": 10,
+      "m": 0.01
+    }
+  },
+  "dataset": {
+    "image_size": [
+      96,
+      128
+    ],
+    "image_normalization": "imagenet",
+    "lidar_beams": null,
+    "lidar_normalization": "linear",
+    "action_normalization": "bounds",
+    "state_normalization": "bounds",
+    "chunk_size": 1,
+    "val_fraction": 0.15,
+    "split_seed": 0,
+    "batch_size": 32,
+    "num_workers": 1,
+    "outcomes": [
+      "success"
+    ],
+    "augmentation": {
+      "enabled": true,
+      "image_shift": 4,
+      "brightness": 0.2,
+      "contrast": 0.2,
+      "saturation": 0.2,
+      "lidar_noise_std": 0.01,
+      "lidar_dropout": 0.01
+    }
+  }
+}

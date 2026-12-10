@@ -30,6 +30,7 @@ from magni_il.eval import Evaluator, compute_metrics, format_metrics  # noqa: E4
 from magni_il.eval.selection import validation_group  # noqa: E402
 from magni_il.policies.loading import load_policy  # noqa: E402
 
+# 使用已经训练好的模型，在 MuJoCo 中实际驾驶，并统计成功、碰撞和超时
 
 def parse_execution(text: str | None) -> ExecutionConfig | None:
     if not text:
@@ -76,7 +77,8 @@ def main() -> None:
         raise SystemExit(str(err))
     evaluator = Evaluator(lp.env_cfg)
     print(f"{args.checkpoint}: {lp.description}")
-    print(f"validation: {len(group.scenarios)} scenarios from {args.root or lp.val_root}")
+    source = args.root or lp.val_root or ", ".join(lp.val_sources)
+    print(f"validation: {len(group.scenarios)} scenarios from {source}")
 
     def progress(r) -> None:
         print(f"  {r.scenario_id:<22s} {r.outcome:<9s} {r.time:5.1f} s  {r.policy_ms_mean:6.1f} ms/step  "

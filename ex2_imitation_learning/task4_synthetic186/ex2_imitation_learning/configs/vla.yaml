@@ -1,0 +1,19 @@
+vla:
+  inputs:
+    variant: C
+    lidar_image_size: 256
+    lidar_state_size: 27
+  train:
+    base_model: lerobot/smolvla_base
+    steps: 5000
+    batch_size: 4
+    n_action_steps: 25
+    save_freq: 2500
+    log_freq: 100
+    num_workers: 0
+    seed: 1000
+    device: cuda
+    episode_splits:
+    - train
+    - train_multi
+    extra_args: []

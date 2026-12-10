@@ -19,6 +19,7 @@ from ...config import ExecutionConfig
 from ...dataset.normalization import Preprocessor
 from ..base import PolicyObservation
 from .checkpoint import load_act_checkpoint
+from .goals import color_index
 from .executor import ChunkExecutor
 from .model import ACTModel
 
@@ -70,7 +71,10 @@ class ACTPolicy:
         p = self.preprocessor
         values = {"image": p.image(torch.as_tensor(obs.image)), "lidar": p.lidar(torch.as_tensor(obs.lidar)),
                   "state": p.state.normalize(torch.as_tensor(obs.velocity))}
-        return {k: v.unsqueeze(0).to(device=self.device, dtype=torch.float32) for k, v in values.items()}
+        batch = {k: v.unsqueeze(0).to(device=self.device, dtype=torch.float32) for k, v in values.items()}
+        if self.model.cfg.goal_color_input:
+            batch["goal_color"] = torch.tensor([color_index(obs.instruction)], device=self.device)
+        return batch
 
     @torch.no_grad()
     def predict_chunk(self, obs: PolicyObservation) -> np.ndarray:

@@ -454,6 +454,23 @@ folder next to the checkpoint (`--show N`, `--every 2`, `--view chase`,
 `--beams`). Live keys: Space pause, Right one step, Enter / Left next /
 previous episode, Backspace restart, Up / Down faster / slower.
 
+### Group 18 Task 3 evaluation files
+
+The final K=20 checkpoint adds the instructed target color to ACT's camera,
+LiDAR and velocity inputs. K=1 uses the original single-goal checkpoint.
+The K=1 report covers its original 39 scenarios. Each K=20 report covers
+the same 81 scenarios from the fine-tuned checkpoint's validation sources,
+including the two additional start variants per layout requested for these runs.
+
+| Model | Execution | Evaluation |
+|---|---|---|
+| K=1 | Original baseline | [eval_val_ACT_K1.json](updated_results/run/k1_full_20000/eval_val_ACT_K1.json) |
+| K=20 with color | Open loop | [eval_val_ACT_K20_open_loop.json](updated_results/run/color_team_k20/eval_val_ACT_K20_open_loop.json) |
+| K=20 with color | Receding horizon, 10 steps | [eval_val_ACT_K20_receding10.json](updated_results/run/color_team_k20/eval_val_ACT_K20_receding10.json) |
+| K=20 with color | Temporal ensemble, m=0.01 | [eval_val_ACT_K20_ensemble.json](updated_results/run/color_team_k20/eval_val_ACT_K20_ensemble.json) |
+
+See the [checkpoint and reproduction notes](updated_results/README.md) for the corresponding weights and commands.
+
 ### Compute
 
 A model of the default size (`d_model` 256, a small image backbone) takes

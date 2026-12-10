@@ -13,3 +13,7 @@ __pycache__/
 /submission.zip
 /SmolVLA_Weights.zip
 /ACT_Final_Results.zip
+
+# Local training bundles and resume-only state
+/task4_synthetic186.tar.gz
+/Task4_SmolVLA_ABC_synthetic186/**/training_state/

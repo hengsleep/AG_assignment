@@ -90,6 +90,13 @@ def lr_factor(step: int, cfg: ACTTrainConfig) -> float:
 
     return min(1., (step + 1) / cfg.warmup_steps) if cfg.warmup_steps else 1.
 
+def goal_input(model, batch, device):
+    if not model.cfg.goal_color_input:
+        return {}
+    from .goals import color_index
+    return {"goal_color": torch.tensor([color_index(task) for task in batch["task"]], device=device)}
+
+
 def train_step(model: ACTModel, batch: dict[str, Any], optimizer: torch.optim.Optimizer, cfg: ACTTrainConfig,
                device: torch.device | str) -> dict[str, float]:
     """One optimisation step on an ``"act"`` batch.
@@ -107,7 +114,7 @@ def train_step(model: ACTModel, batch: dict[str, Any], optimizer: torch.optim.Op
     model.train()
     b = {k: batch[k].to(device) for k in ("image", "lidar", "state", "actions", "action_is_pad")}
     optimizer.zero_grad(set_to_none=True)
-    losses = act_loss(model(**b), b["actions"], b["action_is_pad"], cfg.kl_weight)
+    losses = act_loss(model(**b, **goal_input(model, batch, device)), b["actions"], b["action_is_pad"], cfg.kl_weight)
     losses["loss"].backward()
     norm = torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.grad_clip)
     optimizer.step()
@@ -138,7 +145,7 @@ def validate(model: ACTModel, loader, device: torch.device | str, max_batches: i
         if max_batches is not None and i >= max_batches:
             break
         b = {k: batch[k].to(device) for k in ("image", "lidar", "state", "actions", "action_is_pad")}
-        pred = model(b["image"], b["lidar"], b["state"]).actions
+        pred = model(b["image"], b["lidar"], b["state"], **goal_input(model, batch, device)).actions
         valid = ~b["action_is_pad"].bool()
         total += float((pred[valid] - b["actions"][valid]).abs().sum())
         count += int(valid.sum()) * pred.shape[-1]

@@ -485,7 +485,14 @@ class ACTModelConfig:
     latent_dim: int = 32
     dropout: float = 0.1
 
+    goal_color_input: bool = False
+    goal_image_normalization: str | None = None
+
     def validate(self) -> None:
+        if self.goal_image_normalization is not None and (
+            not self.goal_color_input or self.goal_image_normalization not in ("unit", "imagenet")
+        ):
+            raise ConfigError("goal_image_normalization requires a color input and unit or imagenet normalization")
         if not isinstance(self.backbone, Mapping):
             raise ConfigError("act.model.backbone must be a mapping (your backbone settings)")
         if self.d_model % self.nhead:

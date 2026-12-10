@@ -25,6 +25,7 @@ class LoadedPolicy:
     val_episodes: list[int] | None = None
     val_splits: list[str] | None = None  # recording splits of those episodes (None = all)
     info: dict[str, Any] = field(default_factory=dict)
+    val_sources: dict[str, list[int]] = field(default_factory=dict)
 
 
 def smolvla_checkpoint_dir(path: str | Path) -> Path:
@@ -61,7 +62,7 @@ def load_policy(path: str | Path, *, device: str = "auto", execution: ExecutionC
         return LoadedPolicy(policy, ck.env_config(), "act", f"ACT K={ck.model.chunk_size} {tag}",
                             Path(root) if root else None, ck.metadata.get("val_episodes"),
                             ck.metadata.get("act", {}).get("train", {}).get("episode_splits"),
-                            {"execution": ex.__dict__, "tag": tag})
+                            {"execution": ex.__dict__, "tag": tag}, ck.metadata.get("val_sources", {}))
     from .vla.policy import SmolVLAPolicyWrapper
 
     ckpt = smolvla_checkpoint_dir(path)

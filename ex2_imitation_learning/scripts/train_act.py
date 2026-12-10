@@ -23,6 +23,7 @@ from magni_il.paths import DEFAULT_DATASET_ROOT, DEFAULT_REPO_ID, OUTPUTS_DIR  #
 from magni_il.policies.act.train import train_act  # noqa: E402
 from magni_il.utils.plotting import plot_training_history  # noqa: E402
 
+# 原版 ACT 的训练入口，不是这次颜色微调使用的入口
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

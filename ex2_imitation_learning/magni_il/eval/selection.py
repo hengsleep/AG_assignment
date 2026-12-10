@@ -44,6 +44,18 @@ def validation_group(loaded: Any, *, episodes: int | None = None, root: str | Pa
     ``extra_variants`` new start poses per layout; ``episodes`` caps the count.
     Raises ``ValueError`` with a readable message when that is not possible.
     """
+    sources = getattr(loaded, "val_sources", {})
+    if sources:
+        unique = {}
+        for source, indices in sources.items():
+            if root is not None and Path(source).resolve() != Path(root).resolve():
+                continue
+            scenarios = validation_scenarios(source, indices, extra_variants=extra_variants, env_cfg=loaded.env_cfg)
+            for scenario in scenarios:
+                unique.setdefault(scenario.scenario_id, scenario)
+        if not unique:
+            raise ValueError(f"No recorded validation scenarios found for {root or list(sources)}")
+        return ScenarioGroup("val", list(unique.values())[:episodes])
     root = Path(root) if root else loaded.val_root
     if root is None or loaded.val_episodes is None:
         raise ValueError("cannot find the validation episodes of this policy: pass --root <dataset>")

@@ -29,6 +29,7 @@ from magni_il.eval.selection import failed_episodes, plan_episodes, validation_g
 from magni_il.eval.visualize import VIEWS, PolicyVisualizer  # noqa: E402
 from magni_il.policies.loading import load_policy  # noqa: E402
 
+# 用于可视化观察模型驾驶过程
 
 def parse_execution(text: str | None) -> ExecutionConfig | None:
     if not text:

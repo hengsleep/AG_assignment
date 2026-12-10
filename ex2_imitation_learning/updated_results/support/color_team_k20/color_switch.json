@@ -1,0 +1,82 @@
+[
+  {
+    "layout": "train_multi/00016",
+    "start": [
+      1.4840008348140041,
+      -1.2081358578713512,
+      0.9235204341382461
+    ],
+    "goal": "blue",
+    "outcome": "collision"
+  },
+  {
+    "layout": "train_multi/00016",
+    "start": [
+      1.4840008348140041,
+      -1.2081358578713512,
+      0.9235204341382461
+    ],
+    "goal": "green",
+    "outcome": "success"
+  },
+  {
+    "layout": "train_multi/00016",
+    "start": [
+      1.4840008348140041,
+      -1.2081358578713512,
+      0.9235204341382461
+    ],
+    "goal": "yellow",
+    "outcome": "collision"
+  },
+  {
+    "layout": "train_multi/00005",
+    "start": [
+      2.908942370712174,
+      0.23604262274002408,
+      -1.2297012371093738
+    ],
+    "goal": "blue",
+    "outcome": "success"
+  },
+  {
+    "layout": "train_multi/00005",
+    "start": [
+      2.908942370712174,
+      0.23604262274002408,
+      -1.2297012371093738
+    ],
+    "goal": "red",
+    "outcome": "collision"
+  },
+  {
+    "layout": "train_multi/00005",
+    "start": [
+      2.908942370712174,
+      0.23604262274002408,
+      -1.2297012371093738
+    ],
+    "goal": "green",
+    "outcome": "success"
+  },
+  {
+    "layout": "train_multi/00034",
+    "start": [
+      0.07116929374359104,
+      1.871512026322617,
+      -0.7407037348157997
+    ],
+    "goal": "yellow",
+    "outcome": "collision"
+  },
+  {
+    "layout": "train_multi/00034",
+    "start": [
+      0.07116929374359104,
+      1.871512026322617,
+      -0.7407037348157997
+    ],
+    "goal": "green",
+    "outcome": "success"
+  }
+]
